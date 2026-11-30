@@ -9,9 +9,6 @@ allowBuilds:
   esbuild: true
   prisma: true
 
-minimumReleaseAgeExclude:
-  - "@aws-sdk/client-s3@3.1181.0"
-
 permissions:
   '@swc/core':
     build: true
