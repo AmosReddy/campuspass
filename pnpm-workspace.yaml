@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Native/build scripts we trust to run during install (pnpm blocks them by default for security).
+allowBuilds:
+  '@prisma/engines': true
+  argon2: true
+  esbuild: true
+  prisma: true
+
+permissions:
+  dotenv:
+    skills: false

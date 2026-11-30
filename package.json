@@ -1,0 +1,27 @@
+{
+  "name": "campuspass",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test --concurrency=1",
+    "test:e2e": "pnpm --filter @campuspass/web test:e2e",
+    "db:generate": "pnpm --filter @campuspass/db generate",
+    "db:migrate": "pnpm --filter @campuspass/db migrate:dev",
+    "db:deploy": "pnpm --filter @campuspass/db migrate:deploy",
+    "db:seed": "pnpm --filter @campuspass/db seed",
+    "db:reset": "pnpm --filter @campuspass/db reset",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3"
+  }
+}
