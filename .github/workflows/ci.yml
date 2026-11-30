@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build, E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: campuspass
+          POSTGRES_PASSWORD: campuspass
+          POSTGRES_DB: campuspass
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U campuspass" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ["1025:1025", "8025:8025"]
+        env:
+          MP_SMTP_AUTH_ACCEPT_ANY: 1
+          MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # SeaweedFS needs a custom command, which service containers don't support
+      - name: Start S3-compatible storage
+        run: docker run -d --name seaweedfs -p 8333:8333 chrislusf/seaweedfs:latest server -dir=/data -s3 -s3.port=8333 -volume.max=5
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Environment
+        run: |
+          cp .env.example .env
+          PGPASSWORD=campuspass psql -h localhost -U campuspass -c "CREATE DATABASE campuspass_test OWNER campuspass;"
+
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Migrate databases
+        run: |
+          pnpm db:deploy
+          pnpm --filter @campuspass/db migrate:test
+
+      - name: Unit + integration tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: E2E (Playwright)
+        run: |
+          pnpm --filter @campuspass/web exec playwright install --with-deps chromium
+          pnpm test:e2e
+        env:
+          CI: "true"
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

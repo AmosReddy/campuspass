@@ -9,9 +9,6 @@ allowBuilds:
   esbuild: true
   prisma: true
 
-minimumReleaseAgeExclude:
-  - '@hookform/resolvers@7.0.10'
-
 permissions:
   '@swc/core':
     build: true

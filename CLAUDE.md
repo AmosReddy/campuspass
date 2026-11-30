@@ -22,7 +22,7 @@ Do not change the stack or add a major dependency without asking me first and re
 
 | Layer | Choice |
 |---|---|
-| Language | TypeScript everywhere (strict mode) |
+| Language | TypeScript 6.x everywhere (strict mode, ESM) — not 7.x until NestJS supports it (ADR-0001) |
 | Monorepo | pnpm workspaces + Turborepo |
 | Frontend | Next.js (App Router), Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form + Zod |
 | Backend API | NestJS |
@@ -34,7 +34,7 @@ Do not change the stack or add a major dependency without asking me first and re
 | Real-time | Socket.IO (or SSE where one-way is enough) |
 | Auth | JWT access token (short-lived) + rotating refresh token in httpOnly cookie, Google OAuth |
 | Payments | Razorpay (test mode) |
-| File storage | S3-compatible storage (MinIO locally, Cloudflare R2 in production) |
+| File storage | S3-compatible storage (SeaweedFS locally — MinIO images are no longer free, see ADR-0001; Cloudflare R2 in production) |
 | Email | Resend (Mailpit locally for catching emails) |
 | Validation | Zod schemas shared between frontend and backend |
 | Testing | Vitest/Jest (unit + integration), Testcontainers or Docker Compose for real Postgres/Redis in tests, Playwright (E2E), k6 (load) |
@@ -59,7 +59,7 @@ campuspass/
 │   ├── db/             # Prisma schema, migrations, seed scripts, DB client
 │   └── config/         # Shared ESLint, TSConfig, Prettier configs
 ├── infra/
-│   ├── docker-compose.yml   # Postgres, Redis, Meilisearch, MinIO, Mailpit
+│   ├── docker-compose.yml   # Postgres, Redis, SeaweedFS (S3), Mailpit (Meilisearch in Phase 1)
 │   └── k6/                  # Load test scripts
 ├── docs/
 │   ├── PRD.md
@@ -180,12 +180,23 @@ Never mock the database for tests of transactional or concurrency logic.
 (Keep this section updated as scripts are added.)
 
 ```bash
-pnpm install                 # install dependencies
-docker compose -f infra/docker-compose.yml up -d   # start local services
-pnpm db:migrate              # run Prisma migrations
-pnpm db:seed                 # seed demo colleges, events, users
-pnpm dev                     # run web, api, worker
+pnpm install                 # install dependencies (pnpm 12; minimum-release-age policy stays ON — pin older versions instead of excluding)
+cp .env.example .env         # local config (works as-is)
+pnpm infra:up                # start Postgres, Redis, SeaweedFS, Mailpit (docker compose)
+pnpm db:migrate              # run Prisma migrations (dev DB) — review generated SQL, see packages/db/README.md
+pnpm --filter @campuspass/db migrate:test   # migrations on the test DB
+pnpm db:seed                 # seed demo colleges, events, users (password: Password123)
+pnpm build                   # build all packages
+pnpm dev                     # run web (:3000), api (:4000), worker
 pnpm lint && pnpm typecheck  # static checks
-pnpm test                    # unit + integration tests
-pnpm test:e2e                # Playwright
+pnpm test                    # unit + integration tests (real Postgres/Redis/Mailpit)
+pnpm test:e2e                # Playwright (after pnpm build)
 ```
+
+Local URLs: app http://localhost:3000 · API http://localhost:4000/api/v1 · Mailpit http://localhost:8025
+
+### Gotchas learned so far
+- `apps/web` runs **Next.js 16 with Cache Components**: anything reading the URL, params or live data must be
+  inside `<Suspense>`; read `apps/web/node_modules/next/dist/docs/` before using unfamiliar APIs.
+- Next keeps previous pages mounted but hidden — scope Playwright selectors to a visible region (`banner`, `complementary`).
+- On Windows, stopping a background `concurrently` may leave child `node` processes holding ports 3000/4000.

@@ -1,0 +1,55 @@
+# CampusPass — Progress
+
+> Read this first every session (CLAUDE.md §7). Roadmap: [`plans/project-roadmap.md`](./plans/project-roadmap.md).
+> Current milestone plan: [`plans/2026-11-30-prototype-plan.md`](./plans/2026-11-30-prototype-plan.md).
+
+## Status: Phase 0 (prototype) — feature-complete, verified locally
+
+### Roadmap checklist — Phase 0
+- [x] 0. Housekeeping — CLAUDE.md at root, PRD in docs/, git, pnpm
+- [x] 1. Foundation — monorepo, Docker infra, Prisma schema + migration, seed, health, CI workflow
+- [x] 2. Auth & roles — student + college signup, login, rotating refresh, global guard, domain membership
+- [x] 3. Events — create/edit/publish/cancel, poster upload (S3), admin dashboard
+- [x] 4. Discovery — full-text search, filters, cursor pagination, college-only visibility
+- [x] 5. Registration — 10-min holds, expiry job + sweeper, confirm, cancel, idempotency, outbox
+- [x] 6. QR ticket & email — signed tokens, worker relay → BullMQ → email with inline QR, My tickets
+- [x] 7. Scanner & check-in — camera scanner + paste fallback, atomic single check-in, registrations list
+- [x] 8. E2E — Playwright test of the full story
+- [ ] CI run on GitHub — workflow written (`.github/workflows/ci.yml`) but **not yet run**: the repo has no GitHub remote yet
+
+### Verification (2026-11-30, local)
+| Check | Result |
+|---|---|
+| `pnpm lint` / `pnpm typecheck` | ✅ all 7 packages |
+| `pnpm test` | ✅ 84 tests — shared 14, db 6, worker 5, api 59 (real Postgres/Redis/Mailpit) |
+| `pnpm test:e2e` | ✅ 1 Playwright test, passed 4 runs in a row |
+| Concurrency: 500 holds → 50 seats | ✅ exactly 50; mutation check (guard removed) makes it fail |
+| Prototype edge cases 1–19 | ✅ each covered by a test (see `apps/api/test/*.test.ts`) |
+
+### Deviations from the plan (and why)
+- **SeaweedFS instead of MinIO** — MinIO no longer publishes free Docker images (ADR-0001).
+- **Posters upload through the API** instead of presigned URLs — the server checks the real image bytes
+  and no storage CORS setup is needed; 2 MB limit keeps it cheap.
+- **Pages render in the browser** (TanStack Query inside Suspense) instead of server-rendering event
+  pages — what you can see depends on who is logged in and the token lives in browser memory.
+  Server-rendering open events for SEO is a Phase 1 task.
+- **TypeScript 6.0** (not 7) and **ESM everywhere** — NestJS 12 compatibility (ADR-0001).
+- **College admin does everything** for the prototype (no Organizer/Volunteer roles yet), as requested.
+
+### Known limitations (accepted for the prototype)
+- No email verification: college-only access uses exact email-domain match (ADR-0004).
+- Two browser tabs refreshing at the exact same moment can trip refresh-token reuse detection and log the user out.
+- No CSV export, waitlist, payments, Google login (Phase 1/2).
+
+## Next up (Phase 1, in order)
+1. Push to GitHub and get CI green.
+2. Student college-email verification (OTP/link) + platform-admin college approval (flag already exists).
+3. Organizer and Volunteer roles (scanner limited to assigned events).
+4. Razorpay test-mode payments with webhook verification (ADR first).
+5. Server-render public event pages; CSV export; Meilisearch.
+6. Deploy to free tiers (Vercel, Render, Neon, Upstash, R2, Resend).
+
+## Session log
+- **2026-11-30** — Planned the prototype with the user, built Phase 0 end to end. Decisions recorded in
+  ADR-0001…0005. Bugs found by tests and fixed: email whitespace validation order; stale "my registration"
+  cache after taking a hold (E2E); header needed a Suspense boundary under Next 16 Cache Components.

@@ -18,7 +18,7 @@
     "@campuspass/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "react-hook-form": "^7.92.0",
-    "@hookform/resolvers": "^7.0.10",
+    "@hookform/resolvers": "~7.0.9",
     "zod": "^4.6.7",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.21.3",
