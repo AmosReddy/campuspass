@@ -68,17 +68,23 @@ async function main() {
   await user("Karthik Raj", "karthik.raj@gmail.com", vit.id, "STUDENT"); // says VIT, but personal email → not verified
   await user("Meera Iyer", "meera@gmail.com", null, "STUDENT"); // college not listed
 
-  const now = Date.now();
+  // Events start at a realistic local time: N days from today at the given IST hour.
+  function istDate(inDays: number, istHour: number): Date {
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    return new Date(d.getTime() + inDays * DAY + (istHour - 5.5) * HOUR);
+  }
   function event(
     collegeId: string,
     createdById: string,
     e: Omit<Prisma.EventUncheckedCreateInput, "collegeId" | "createdById" | "startsAt" | "endsAt" | "registrationClosesAt"> & {
       inDays: number;
       hours: number;
+      istHour?: number;
     },
   ) {
-    const { inDays, hours, ...rest } = e;
-    const startsAt = new Date(now + inDays * DAY);
+    const { inDays, hours, istHour = 10, ...rest } = e;
+    const startsAt = istDate(inDays, istHour);
     return prisma.event.create({
       data: {
         ...rest,
@@ -97,7 +103,7 @@ async function main() {
       title: "VIT Hack Night 2026",
       description: "A 24-hour hackathon open to every college. Build anything with AI, web or hardware. Mentors, food and swag included.",
       category: "HACKATHON", tags: ["ai", "web dev", "hardware"], venue: "Anna Auditorium, VIT Vellore",
-      capacity: 200, visibility: "OPEN", status: "PUBLISHED", inDays: 10, hours: 24,
+      capacity: 200, visibility: "OPEN", status: "PUBLISHED", inDays: 10, hours: 24, istHour: 9,
     }),
     event(vit.id, vitAdmin.id, {
       title: "Intro to Robotics Workshop (VIT students only)",
@@ -109,7 +115,7 @@ async function main() {
       title: "Riviera Dance Battle",
       description: "Inter-college dance competition — solo and crew categories. Show your best moves!",
       category: "CULTURAL", tags: ["dance", "music"], venue: "Open Air Theatre, VIT Vellore",
-      capacity: 3, visibility: "OPEN", status: "PUBLISHED", inDays: 14, hours: 5,
+      capacity: 3, visibility: "OPEN", status: "PUBLISHED", inDays: 14, hours: 5, istHour: 17,
     }),
     event(vit.id, vitAdmin.id, {
       title: "Design Sprint (draft)",
@@ -133,7 +139,7 @@ async function main() {
       title: "Festember Music Night",
       description: "Live bands from colleges across Tamil Nadu. Open to all students.",
       category: "CULTURAL", tags: ["music"], venue: "Main Grounds, NIT Trichy",
-      capacity: 500, visibility: "OPEN", status: "PUBLISHED", inDays: 21, hours: 4,
+      capacity: 500, visibility: "OPEN", status: "PUBLISHED", inDays: 21, hours: 4, istHour: 18,
     }),
     event(anna.id, annaAdmin.id, {
       title: "Kurukshetra AI Workshop",
