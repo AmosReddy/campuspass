@@ -71,22 +71,30 @@ export interface EventSummary {
 
 export interface EventDetail extends EventSummary {
   description: string;
-  /** Present when the viewer is logged in: their current registration for this event, if any. */
-  myRegistration: MyRegistrationView | null;
-  /** Server-computed: can the viewer start a registration right now? */
+  /** Server-computed: is registration open right now (published, before closing time, seats or not)? */
   registrationOpen: boolean;
 }
 
 /** Event as the hosting college admin sees it. */
 export interface AdminEventView extends EventDetail {
-  confirmedCount: number;
-  checkedInCount: number;
+  /** Seats currently taken (held + confirmed). */
+  reserved: number;
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
+export interface RegistrationStats {
+  confirmed: number;
+  held: number;
+  checkedIn: number;
+  cancelled: number;
+}
+
+/** GET /events/:id/my-registration — the viewer's registration for one event (or null). */
 export interface MyRegistrationView {
   id: string;
+  eventId: string;
   status: RegistrationStatus;
   /** Only for HELD: when the seat is released if the form isn't submitted. */
   holdExpiresAt: string | null;

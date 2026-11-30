@@ -24,3 +24,5 @@ export function createPrismaClient(opts: CreatePrismaClientOptions): PrismaClien
 
 /** Prisma error code for "unique constraint violated". */
 export const PRISMA_UNIQUE_VIOLATION = "P2002";
+
+export * from "./operations.js";
