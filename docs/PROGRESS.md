@@ -12,7 +12,7 @@
 - [x] Phase 3 — student home (my college's events + college search, "not available"), college pages, admin home with + button, Post = create+publish, idempotent posting
 - [x] Phase 4 — registration form (name, college, phone, fixed account email) + "Registration completed" page with QR; email resend sweeper (tickets.emailed_at)
 - [x] Phase 5 — "Scan event attenders" per event (other events' tickets refused), "Student verified", "Welcome to <event>!" email via outbox (exactly once)
-- [ ] Phase 6 — live verification + docs
+- [~] Phase 6 — docs updated (README demo, ARCHITECTURE, plan); **live verification waits for the deployment (Phase 1 accounts)**
 
 ## Phase 0 (prototype) — done
 
@@ -52,13 +52,10 @@
 - Two browser tabs refreshing at the exact same moment can trip refresh-token reuse detection and log the user out.
 - No CSV export, waitlist, payments, Google login (Phase 1/2).
 
-## Next up (Phase 1, in order)
-1. Push to GitHub and get CI green.
-2. Student college-email verification (OTP/link) + platform-admin college approval (flag already exists).
-3. Organizer and Volunteer roles (scanner limited to assigned events).
-4. Razorpay test-mode payments with webhook verification (ADR first).
-5. Server-render public event pages; CSV export; Meilisearch.
-6. Deploy to free tiers (Vercel, Render, Neon, Upstash, R2, Resend).
+## Next up
+1. **You:** create the host accounts — follow `docs/DEPLOYMENT.md` (Neon, Supabase, Gmail app password, Render, Vercel).
+2. Claude: set `API_HEALTH_URL`, seed nothing, run the Playwright story against the live URL, check real Gmail delivery.
+3. Later (not in v1): student/institute verification, customizable registration forms, payments, organizer/volunteer roles.
 
 ## Session log
 - **2026-12-02** — Phase 5. Check-in + welcome-email outbox row in one transaction; E2E asserts exactly one welcome email. 132 unit/integration tests + E2E.
