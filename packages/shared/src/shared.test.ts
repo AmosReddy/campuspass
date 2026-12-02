@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   collegeSignupSchema,
   createEventSchema,
+  emailDomainOf,
   emailMatchesDomain,
   isRegistrationOpen,
   studentSignupSchema,
@@ -40,21 +41,21 @@ describe("isRegistrationOpen", () => {
 
 describe("schemas", () => {
   it("normalises student email to lower case", () => {
-    const r = studentSignupSchema.parse({ name: "Asha", email: " Asha@VIT.ac.in ", password: "secret123", collegeId: null });
+    const r = studentSignupSchema.parse({ name: "Asha", email: " Asha@VIT.ac.in ", password: "secret123", collegeId: null, collegeName: "VIT" });
     expect(r.email).toBe("asha@vit.ac.in");
   });
 
-  it("requires college admin email to be on the college domain", () => {
-    const r = collegeSignupSchema.safeParse({
-      collegeName: "VIT Vellore",
-      address: "Katpadi Road",
-      city: "Vellore",
-      emailDomain: "vit.ac.in",
-      adminName: "Admin",
-      adminEmail: "admin@gmail.com",
-      password: "secret123",
-    });
-    expect(r.success).toBe(false);
+  it("rejects public email providers for institute admins and derives the domain", () => {
+    const base = { adminName: "Events Office", collegeName: "VIT Vellore", password: "secret123" };
+    expect(collegeSignupSchema.safeParse({ ...base, adminEmail: "office@gmail.com" }).success).toBe(false);
+    expect(collegeSignupSchema.safeParse({ ...base, adminEmail: "office@vit.ac.in" }).success).toBe(true);
+    expect(emailDomainOf("Office@VIT.ac.in")).toBe("vit.ac.in");
+  });
+
+  it("requires a student to pick a college or type one", () => {
+    const base = { name: "Asha", email: "asha@gmail.com", password: "secret123" };
+    expect(studentSignupSchema.safeParse({ ...base, collegeId: null }).success).toBe(false);
+    expect(studentSignupSchema.safeParse({ ...base, collegeId: null, collegeName: "Govt Arts College" }).success).toBe(true);
   });
 
   it("rejects events that end before they start or close after start", () => {

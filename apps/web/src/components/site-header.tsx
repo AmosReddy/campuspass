@@ -74,10 +74,10 @@ export function SiteHeader() {
             </>
           ) : status === "anonymous" ? (
             <>
-              <Link href="/login" className={buttonClass({ variant: "ghost", size: "sm" })}>
+              <Link href="/auth" className={buttonClass({ variant: "ghost", size: "sm" })}>
                 Log in
               </Link>
-              <Link href="/signup" className={buttonClass({ variant: "accent", size: "sm" })}>
+              <Link href="/auth?mode=signup" className={buttonClass({ variant: "accent", size: "sm" })}>
                 Sign up
               </Link>
             </>

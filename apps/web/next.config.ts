@@ -19,6 +19,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The old separate pages now live on one /auth page (query strings such as ?next= are kept).
+  async redirects() {
+    return [
+      { source: "/login", destination: "/auth", permanent: true },
+      { source: "/signup", destination: "/auth?mode=signup", permanent: true },
+      { source: "/college/signup", destination: "/auth?mode=signup&type=institute", permanent: true },
+    ];
+  },
   /**
    * The browser calls /api/v1/* on the SAME site as the web app, and Next.js forwards it to the API.
    * Why: the refresh-token cookie is httpOnly + SameSite. If the browser called the API's own domain

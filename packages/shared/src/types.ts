@@ -27,8 +27,10 @@ export interface MeView {
   name: string;
   email: string;
   roles: RoleAssignmentView[];
-  /** College the user selected at signup (students) or administers (college admins). */
+  /** College the user belongs to on CampusPass (students) or administers (college admins). */
   college: CollegeSummary | null;
+  /** College name a student typed because their college isn't registered yet. */
+  unlistedCollegeName: string | null;
   /** True when the user's email domain matches their college's domain (unlocks college-only events). */
   isVerifiedMember: boolean;
 }
@@ -43,11 +45,11 @@ export interface AuthResponse {
 export interface CollegeSummary {
   id: string;
   name: string;
-  city: string;
+  city: string | null;
 }
 
 export interface CollegeView extends CollegeSummary {
-  address: string;
+  address: string | null;
   emailDomain: string;
   status: CollegeStatus;
 }

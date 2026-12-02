@@ -4,8 +4,8 @@ import { PrismaService, type Tx } from "../../infra/prisma.service.js";
 
 export interface CreateCollegeData {
   name: string;
-  address: string;
-  city: string;
+  address?: string | null;
+  city?: string | null;
   emailDomain: string;
   status: "PENDING" | "ACTIVE";
 }

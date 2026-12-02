@@ -13,10 +13,15 @@ describe("student signup", () => {
     const res = await ctx
       .http()
       .post("/api/v1/auth/student-signup")
-      .send({ name: "Asha", email: "Asha@Gmail.com", password: PASSWORD, collegeId: null })
+      .send({ name: "Asha", email: "Asha@Gmail.com", password: PASSWORD, collegeId: null, collegeName: "Govt Arts College" })
       .expect(201);
     expect(res.body.accessToken).toEqual(expect.any(String));
-    expect(res.body.user).toMatchObject({ email: "asha@gmail.com", isVerifiedMember: false, college: null });
+    expect(res.body.user).toMatchObject({
+      email: "asha@gmail.com",
+      isVerifiedMember: false,
+      college: null,
+      unlistedCollegeName: "Govt Arts College",
+    });
     expect((res.headers["set-cookie"] as unknown as string[])[0]).toMatch(/cp_rt=.*HttpOnly/i);
   });
 
@@ -34,52 +39,91 @@ describe("student signup", () => {
   });
 
   it("rejects a duplicate email (409) and weak passwords (400)", async () => {
-    const body = { name: "Asha", email: "asha@gmail.com", password: PASSWORD, collegeId: null };
+    const body = { name: "Asha", email: "asha@gmail.com", password: PASSWORD, collegeId: null, collegeName: "Govt Arts College" };
     await ctx.http().post("/api/v1/auth/student-signup").send(body).expect(201);
     const dup = await ctx.http().post("/api/v1/auth/student-signup").send(body).expect(409);
     expect(dup.body.error.code).toBe("EMAIL_TAKEN");
     const weak = await ctx.http().post("/api/v1/auth/student-signup").send({ ...body, email: "b@gmail.com", password: "short" }).expect(400);
     expect(weak.body.error.code).toBe("VALIDATION_FAILED");
   });
+
+  it("requires a college: picked from the list or typed", async () => {
+    const res = await ctx
+      .http()
+      .post("/api/v1/auth/student-signup")
+      .send({ name: "Asha", email: "asha@gmail.com", password: PASSWORD, collegeId: null })
+      .expect(400);
+    expect(res.body.error.details.fieldErrors[0].path).toBe("collegeName");
+  });
+
+  it("a personal email with a registered college picked: linked to that college but not a member", async () => {
+    const college = await createCollege(ctx.db, "vit.ac.in");
+    const res = await ctx
+      .http()
+      .post("/api/v1/auth/student-signup")
+      .send({ name: "Karthik", email: "karthik@gmail.com", password: PASSWORD, collegeId: college.id })
+      .expect(201);
+    expect(res.body.user.college.id).toBe(college.id);
+    expect(res.body.user.isVerifiedMember).toBe(false);
+  });
 });
 
-describe("college signup", () => {
+describe("college (institute admin) signup", () => {
   const college = {
-    collegeName: "Vellore Institute of Technology",
-    address: "Katpadi Road, Vellore",
-    city: "Vellore",
-    emailDomain: "vit.ac.in",
     adminName: "Events Office",
-    adminEmail: "events@vit.ac.in",
+    collegeName: "Vellore Institute of Technology",
+    adminEmail: "Events@VIT.ac.in",
     password: PASSWORD,
   };
 
-  it("creates an ACTIVE college (verification flag off) and its admin", async () => {
+  it("creates an ACTIVE college whose domain comes from the admin email", async () => {
     const res = await ctx.http().post("/api/v1/auth/college-signup").send(college).expect(201);
     expect(res.body.user.roles).toEqual([{ role: "COLLEGE_ADMIN", collegeId: res.body.user.college.id }]);
+    expect(res.body.user.college.name).toBe("Vellore Institute of Technology");
     const row = await ctx.db.college.findUniqueOrThrow({ where: { emailDomain: "vit.ac.in" } });
-    expect(row.status).toBe("ACTIVE");
+    expect(row).toMatchObject({ status: "ACTIVE", address: null, city: null });
     expect(await ctx.db.auditLog.count({ where: { action: "college.signup" } })).toBe(1);
   });
 
-  it("rejects a second college with the same domain", async () => {
+  it("students who sign up later with that domain become members", async () => {
+    await ctx.http().post("/api/v1/auth/college-signup").send(college).expect(201);
+    const res = await ctx
+      .http()
+      .post("/api/v1/auth/student-signup")
+      .send({ name: "Asha", email: "asha@vit.ac.in", password: PASSWORD, collegeId: null, collegeName: "VIT" })
+      .expect(201);
+    expect(res.body.user.isVerifiedMember).toBe(true);
+    expect(res.body.user.unlistedCollegeName).toBeNull();
+  });
+
+  it("rejects a second sign-up for the same college domain", async () => {
     await ctx.http().post("/api/v1/auth/college-signup").send(college).expect(201);
     const res = await ctx
       .http()
       .post("/api/v1/auth/college-signup")
-      .send({ ...college, adminEmail: "other@vit.ac.in" })
+      .send({ ...college, adminEmail: "principal@vit.ac.in" })
       .expect(409);
     expect(res.body.error.code).toBe("EMAIL_DOMAIN_TAKEN");
+    expect(res.body.error.message).toContain("@vit.ac.in");
   });
 
-  it("requires the admin email to be on the college domain", async () => {
-    await ctx.http().post("/api/v1/auth/college-signup").send({ ...college, adminEmail: "me@gmail.com" }).expect(400);
-  });
+  it.each(["me@gmail.com", "me@yahoo.co.in", "me@outlook.com", "me@rediffmail.com"])(
+    "rejects a public email provider (%s)",
+    async (adminEmail) => {
+      const res = await ctx.http().post("/api/v1/auth/college-signup").send({ ...college, adminEmail }).expect(400);
+      expect(res.body.error.details.fieldErrors[0].path).toBe("adminEmail");
+      expect(await ctx.db.college.count()).toBe(0);
+    },
+  );
 });
 
 describe("login, refresh, logout", () => {
   beforeEach(async () => {
-    await ctx.http().post("/api/v1/auth/student-signup").send({ name: "Asha", email: "asha@gmail.com", password: PASSWORD, collegeId: null });
+    await ctx
+      .http()
+      .post("/api/v1/auth/student-signup")
+      .send({ name: "Asha", email: "asha@gmail.com", password: PASSWORD, collegeId: null, collegeName: "Govt Arts College" })
+      .expect(201);
   });
 
   it("logs in, and rejects a wrong password or unknown email with the same error", async () => {
