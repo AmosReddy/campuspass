@@ -74,3 +74,33 @@ export async function claimOutboxBatch(
     LIMIT ${limit}
     FOR UPDATE SKIP LOCKED`;
 }
+
+export interface TicketNeedingEmail {
+  registrationId: string;
+  ticketId: string;
+  jti: string;
+}
+
+/**
+ * Confirmed tickets whose QR email never went out (e.g. the queue lost the job when Redis restarted).
+ * Only tickets issued more than `olderThanMs` ago (give the normal path time to finish) and only for
+ * events that haven't ended (an email after the event is useless).
+ */
+export async function findTicketsNeedingEmail(
+  db: Pick<PrismaClient, "$queryRaw">,
+  opts: { olderThanMs: number; limit?: number; now?: Date },
+): Promise<TicketNeedingEmail[]> {
+  const now = opts.now ?? new Date();
+  const issuedBefore = new Date(now.getTime() - opts.olderThanMs);
+  return db.$queryRaw<TicketNeedingEmail[]>`
+    SELECT t.registration_id AS "registrationId", t.id AS "ticketId", t.jti::text AS jti
+    FROM tickets t
+    JOIN registrations r ON r.id = t.registration_id
+    JOIN events e ON e.id = r.event_id
+    WHERE t.emailed_at IS NULL
+      AND r.status = 'CONFIRMED'
+      AND t.issued_at < ${issuedBefore}
+      AND e.ends_at > ${now}
+    ORDER BY t.issued_at
+    LIMIT ${opts.limit ?? 100}`;
+}

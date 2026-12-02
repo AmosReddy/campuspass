@@ -31,4 +31,5 @@ export const Jobs = {
   SEND_TICKET_EMAIL: "send-ticket-email",
   EXPIRE_HOLD: "expire-hold",
   SWEEP_EXPIRED_HOLDS: "sweep-expired-holds",
+  RESEND_MISSING_TICKET_EMAILS: "resend-missing-ticket-emails",
 } as const;

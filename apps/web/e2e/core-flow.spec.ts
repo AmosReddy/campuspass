@@ -86,19 +86,29 @@ test("college posts an event, student registers, college scans the ticket", asyn
   // Next keeps the previous page mounted but hidden, so always scope to the visible region
   await expect(page.getByRole("complementary").getByText("2 spots left")).toBeVisible();
 
-  // ── 4. Register: seat held for 10 minutes, then the details form ───────
-  await page.getByRole("button", { name: "Register", exact: true }).click();
+  // ── 4. Register: seat held for 10 minutes, then the form (name, college, phone, email) ───
+  await page.getByRole("complementary").getByRole("button", { name: "Register", exact: true }).click();
   await expect(page.getByRole("timer")).toContainText(/0?9:[0-5]\d|10:00/);
+  // prefilled from the account: name and the typed (unlisted) college; email is fixed
+  await expect(page.getByLabel("Full name")).toHaveValue(student.name);
+  await expect(page.getByLabel("College", { exact: true })).toHaveValue("Government Arts College");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(student.email);
+  await expect(page.getByLabel("Email", { exact: true })).not.toBeEditable();
+  await page.getByLabel("Phone number").fill("12345"); // edge case: invalid phone
+  await page.getByRole("button", { name: "Register", exact: true }).click();
+  await expect(page.getByText("Enter a 10-digit mobile number")).toBeVisible();
   await page.getByLabel("Phone number").fill("98765 43210");
-  await page.getByLabel("Department").fill("Computer Science");
-  await page.getByLabel("Year of study").selectOption("3");
 
   const ticketsResponse = page.waitForResponse((r) => r.url().endsWith("/me/tickets") && r.ok());
-  await page.getByRole("button", { name: "Confirm registration" }).click();
-  await expect(page.getByText("We've also emailed this ticket to you.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Register", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Registration completed" })).toBeVisible();
+  await expect(page.getByText(`Your QR code has been sent to ${student.email}`)).toBeVisible();
   const { items } = (await (await ticketsResponse).json()) as { items: { qrToken: string; event: { title: string } }[] };
   const qrToken = items.find((t) => t.event.title === eventTitle)!.qrToken;
-  await expect(page.getByRole("article", { name: `Ticket for ${eventTitle}` }).getByAltText("Entry QR code")).toBeVisible();
+  await expect(page.getByRole("main").getByAltText("Entry QR code")).toBeVisible();
+  // refreshing the completion page doesn't register again — it still shows the same ticket
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Registration completed" })).toBeVisible();
 
   // ── 5. The ticket email reaches the registered address ─────────────────
   await expect

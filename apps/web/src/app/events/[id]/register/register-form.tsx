@@ -7,7 +7,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { confirmRegistrationSchema, type ConfirmRegistrationInput, type MyRegistrationView } from "@campuspass/shared";
-import { Button, buttonClass, Field, Input, Notice, Select, Spinner } from "@/components/ui";
+import type { z } from "zod";
+import { Button, buttonClass, Field, Input, Notice, Spinner } from "@/components/ui";
 import { api, ApiError, newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useEvent, useMyRegistration } from "@/lib/queries";
@@ -43,13 +44,18 @@ export function RegisterForm() {
   // No active hold (it ran out before this page opened) counts as expired too.
   const expired = holdExpiresAt === null || left === 0;
 
-  const form = useForm<ConfirmRegistrationInput>({
+  type Out = z.output<typeof confirmRegistrationSchema>;
+  const form = useForm<ConfirmRegistrationInput, unknown, Out>({
     resolver: zodResolver(confirmRegistrationSchema),
-    defaultValues: { fullName: user?.name ?? "", phone: "", department: "", yearOfStudy: "" as unknown as number },
+    defaultValues: {
+      fullName: user?.name ?? "",
+      collegeName: user?.college?.name ?? user?.unlistedCollegeName ?? "",
+      phone: "",
+    },
   });
 
   const confirm = useMutation({
-    mutationFn: (values: ConfirmRegistrationInput) =>
+    mutationFn: (values: Out) =>
       api<MyRegistrationView>(`/holds/${hold?.id}/confirm`, {
         method: "POST",
         body: values,
@@ -57,7 +63,7 @@ export function RegisterForm() {
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries();
-      router.push("/my-tickets?registered=1");
+      router.push(`/events/${eventId}/registered`);
     },
     onError: (err) => {
       if (err instanceof ApiError) {
@@ -83,8 +89,8 @@ export function RegisterForm() {
     return (
       <div className="space-y-4">
         <Notice tone="success">You&apos;re already registered for {event.data.title}.</Notice>
-        <Link href="/my-tickets" className={buttonClass()}>
-          Show my ticket
+        <Link href={`/events/${eventId}/registered`} className={buttonClass()}>
+          Show my QR code
         </Link>
       </div>
     );
@@ -140,28 +146,31 @@ export function RegisterForm() {
         <Field label="Full name" htmlFor="fullName" error={form.formState.errors.fullName?.message} hint="As it should appear on your ticket">
           <Input id="fullName" autoComplete="name" aria-invalid={!!form.formState.errors.fullName} {...form.register("fullName")} />
         </Field>
+        <Field
+          label="College"
+          htmlFor="collegeName"
+          error={form.formState.errors.collegeName?.message}
+          hint={user?.college ? "From your account." : undefined}
+        >
+          {/* students linked to a registered college can't change it here; others type it */}
+          <Input
+            id="collegeName"
+            autoComplete="organization"
+            readOnly={!!user?.college}
+            className={user?.college ? "bg-paper text-ink-soft" : undefined}
+            aria-invalid={!!form.formState.errors.collegeName}
+            {...form.register("collegeName")}
+          />
+        </Field>
         <Field label="Phone number" htmlFor="phone" error={form.formState.errors.phone?.message}>
           <Input id="phone" type="tel" autoComplete="tel" placeholder="98765 43210" aria-invalid={!!form.formState.errors.phone} {...form.register("phone")} />
         </Field>
-        <div className="grid gap-5 sm:grid-cols-[1fr_160px]">
-          <Field label="Department" htmlFor="department" error={form.formState.errors.department?.message}>
-            <Input id="department" placeholder="Computer Science" aria-invalid={!!form.formState.errors.department} {...form.register("department")} />
-          </Field>
-          <Field label="Year of study" htmlFor="yearOfStudy" error={form.formState.errors.yearOfStudy?.message}>
-            <Select id="yearOfStudy" aria-invalid={!!form.formState.errors.yearOfStudy} {...form.register("yearOfStudy")}>
-              <option value="">Choose</option>
-              {[1, 2, 3, 4, 5, 6].map((y) => (
-                <option key={y} value={y}>
-                  Year {y}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <p className="text-sm text-ink-soft">Your ticket will be emailed to {user?.email}.</p>
+        <Field label="Email" htmlFor="email" hint="Your QR code is sent here — it's your account's email and can't be changed for a registration.">
+          <Input id="email" type="email" value={user?.email ?? ""} readOnly className="bg-paper text-ink-soft" />
+        </Field>
         <div className="flex flex-wrap gap-3 pt-2">
           <Button type="submit" variant="accent" size="lg" loading={confirm.isPending}>
-            Confirm registration
+            Register
           </Button>
           {!expired && (
             <Button type="button" variant="ghost" size="lg" loading={release.isPending} onClick={() => release.mutate()}>

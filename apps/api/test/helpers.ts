@@ -124,5 +124,5 @@ export async function tokenFor(ctx: TestContext, userId: string): Promise<string
   return ctx.app.get(AccessTokenService).sign(await authUserFor(ctx, userId));
 }
 
-export const details = { fullName: "Asha Kumar", phone: "9876543210", department: "CSE", yearOfStudy: 2 };
+export const details = { fullName: "Asha Kumar", collegeName: "Vellore Institute of Technology", phone: "+919876543210" };
 export { DAY, HOUR };

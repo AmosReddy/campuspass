@@ -16,6 +16,9 @@ const envSchema = z.object({
   MAIL_FROM: z.string().min(3),
   OUTBOX_POLL_MS: z.coerce.number().int().positive().default(1000),
   HOLD_SWEEP_EVERY_MS: z.coerce.number().int().positive().default(60_000),
+  /** How often to look for ticket emails that never went out, and how old they must be first. */
+  TICKET_EMAIL_RESEND_EVERY_MS: z.coerce.number().int().positive().default(5 * 60_000),
+  TICKET_EMAIL_RESEND_AFTER_MS: z.coerce.number().int().positive().default(5 * 60_000),
 });
 
 export type WorkerConfig = z.output<typeof envSchema>;

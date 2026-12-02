@@ -5,6 +5,7 @@ import { InfraModule } from "./infra.js";
 import { OutboxRelayService } from "./jobs/outbox-relay.service.js";
 import { QueuesModule } from "./jobs/queues.js";
 import { RunnersService } from "./jobs/runners.service.js";
+import { TicketEmailResender } from "./jobs/ticket-email-resender.service.js";
 
 @Module({})
 class ConfigModule {
@@ -20,8 +21,8 @@ export class WorkerModule {
     return {
       module: WorkerModule,
       imports: [ConfigModule.forRoot(config), InfraModule, QueuesModule],
-      providers: [TicketEmailService, OutboxRelayService, ...(startRunners ? [RunnersService] : [])],
-      exports: [TicketEmailService, OutboxRelayService],
+      providers: [TicketEmailService, OutboxRelayService, TicketEmailResender, ...(startRunners ? [RunnersService] : [])],
+      exports: [TicketEmailService, OutboxRelayService, TicketEmailResender],
     };
   }
 }
