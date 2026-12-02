@@ -9,7 +9,7 @@
 - [x] Phase 0 — prototype merged to `main` (PR #1, CI green)
 - [~] Phase 1 — deploy: code merged (PR #2); **waiting for the user to create host accounts** (docs/DEPLOYMENT.md)
 - [x] Phase 2 — one login / sign-up page (`/auth`; institute domain from admin email; public email providers blocked; unlisted college name for students)
-- [ ] Phase 3 — home pages, college search, post event
+- [x] Phase 3 — student home (my college's events + college search, "not available"), college pages, admin home with + button, Post = create+publish, idempotent posting
 - [ ] Phase 4 — registration form + completion page
 - [ ] Phase 5 — scan event attenders + welcome email
 - [ ] Phase 6 — live verification + docs
@@ -61,6 +61,7 @@
 6. Deploy to free tiers (Vercel, Render, Neon, Upstash, R2, Resend).
 
 ## Session log
+- **2026-12-02** — Phase 3. Tests caught: LIKE wildcards in college search ("%%" matched everything) → escaped; a test-only timestamp bug in the idempotency test. Screenshot review led to: search also matches the email domain ("nit" → nitt.edu); multi-day events show the end date. Old all-events browser kept at /events. 104 unit/integration tests.
 - **2026-12-02** — Phase 2: single /auth page, simplified sign-up, migration `v1_simple_signup` (Prisma tried to drop the search index — removed by hand, as documented). 65 API tests.
 - **2026-12-02** — User defined the v1 scope; plan approved. Merged PR #1. Phase 1 code: API+worker Docker image (verified locally as non-root, migrations on start), Render blueprint, Vercel config, Next.js same-origin API proxy (local + prod), keep-awake workflow, CI Docker build job, ADR-0006.
 - **2026-11-30** — Planned the prototype with the user, built Phase 0 end to end. Decisions recorded in

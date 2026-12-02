@@ -25,18 +25,27 @@ export function SeatsLeft({ spotsLeft, capacity }: { spotsLeft: number; capacity
   );
 }
 
-/** An event in the list, drawn as a ticket stub: date | perforation | details | poster. */
-export function EventCard({ event }: { event: EventSummary }) {
+/** "Workshop at VIT" — or just the college when the category is the default "Other". */
+export function eventKicker(event: Pick<EventSummary, "category" | "college">): string {
+  return event.category === "OTHER" ? event.college.name : `${categoryLabel[event.category]} at ${event.college.name}`;
+}
+
+/**
+ * An event in the list, drawn as a ticket stub: date | perforation | details | poster.
+ * `href` lets the admin pages link to their management page; `badge` shows e.g. "Draft".
+ */
+export function EventCard({ event, href, badge }: { event: EventSummary; href?: string; badge?: React.ReactNode }) {
   return (
     <Link
-      href={`/events/${event.id}`}
+      href={href ?? `/events/${event.id}`}
       className="ticket group flex min-h-36 shadow-[0_1px_0_var(--color-line)] transition-transform focus-visible:outline-offset-4 motion-safe:hover:-translate-y-0.5"
       style={{ ["--notch-at" as string]: "96px" }}
     >
       <DateStub iso={event.startsAt} />
       <div className="perforation flex min-w-0 flex-1 flex-col gap-1.5 px-5 py-4">
-        <p className="text-sm text-ink-soft">
-          {categoryLabel[event.category]} at {event.college.name}
+        <p className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+          {eventKicker(event)}
+          {badge}
         </p>
         <h3 className="text-xl font-bold group-hover:underline group-hover:decoration-marigold group-hover:decoration-2 group-hover:underline-offset-4">
           {event.title}

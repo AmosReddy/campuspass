@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
   createEventSchema,
+  IDEMPOTENCY_HEADER,
   listEventsQuerySchema,
   POSTER_MAX_BYTES,
   updateEventSchema,
@@ -16,6 +17,7 @@ import {
 import type { AuthUser } from "../../common/auth/auth-user.js";
 import { CurrentUser, Public, Roles } from "../../common/auth/decorators.js";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe.js";
+import { parseIdempotencyKey } from "../../infra/idempotency.service.js";
 import { EventsService } from "./events.service.js";
 
 const uuid = new ParseUUIDPipe();
@@ -57,12 +59,14 @@ export class CollegeEventsController {
     return this.events.getOwn(user, id);
   }
 
+  /** Send an Idempotency-Key header so a double-click on "Post" creates only one event. */
   @Post()
   create(
     @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(createEventSchema)) body: CreateEventData,
+    @Headers(IDEMPOTENCY_HEADER) key?: string,
   ): Promise<AdminEventView> {
-    return this.events.create(user, body);
+    return this.events.create(user, body, parseIdempotencyKey(key));
   }
 
   @Patch(":id")

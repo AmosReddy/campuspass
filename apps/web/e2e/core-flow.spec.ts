@@ -42,44 +42,46 @@ test("college posts an event, student registers, college scans the ticket", asyn
   await expect(page.getByText("Use your official college email")).toBeVisible();
   await page.getByLabel("Official college email").fill(collegeAdmin.email);
   await page.getByRole("button", { name: "Register college" }).click();
-  await expect(page.getByRole("heading", { name: "Your events" })).toBeVisible();
+  // lands on the institute home, named after the college
+  await expect(page.getByRole("heading", { name: `E2E Institute ${run}` })).toBeVisible();
+  await expect(page.getByText("No events yet")).toBeVisible();
 
-  // ── 2. College creates, illustrates and publishes an event ─────────────
-  await page.getByRole("link", { name: "Create event" }).click();
+  // ── 2. "+" → post an event (with poster) → it appears on the admin home ────
+  await page.getByRole("link", { name: "Post a new event" }).click();
+  await page.getByLabel("Event poster (optional)").setInputFiles({ name: "poster.png", mimeType: "image/png", buffer: PNG });
   await page.getByLabel("Title").fill(eventTitle);
-  await page.getByLabel("Description").fill("An evening of building things with friends from every college.");
-  await page.getByLabel("Category").selectOption("HACKATHON");
-  await page.getByLabel("Tags").fill("ai, web");
+  await page.getByLabel("About the event").fill("An evening of building things with friends from every college.");
   await page.getByLabel("Venue").fill("Main Auditorium");
   // starts in 1 hour → check-in (opens 2 h before start) is already open for the scan step
-  await page.getByLabel("Starts (IST)").fill(istInput(60 * 60_000));
+  await page.getByLabel("Date and start time (IST)").fill(istInput(60 * 60_000));
   await page.getByLabel("Ends (IST)").fill(istInput(4 * 60 * 60_000));
-  await page.getByLabel("Registration closes").fill(istInput(30 * 60_000));
+  await page.getByLabel("Who can register").selectOption("OPEN");
   await page.getByLabel("Capacity").fill("2");
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("This event is a draft")).toBeVisible();
-
-  await page.locator("#poster").setInputFiles({ name: "poster.png", mimeType: "image/png", buffer: PNG });
-  await expect(page.getByAltText("Current poster")).toBeVisible();
-  await page.getByRole("button", { name: "Publish event" }).click();
-  await expect(page.getByRole("link", { name: "View public page" })).toBeVisible();
+  await page.getByRole("button", { name: "Post", exact: true }).dblclick(); // double-click → still one event
+  await expect(page.getByText("Event posted.")).toBeVisible();
+  const upcoming = page.getByRole("region", { name: "Upcoming events" });
+  await expect(upcoming.getByRole("link", { name: new RegExp(eventTitle) })).toHaveCount(1);
   await logOut(page);
 
-  // ── 3. Student signs up and finds the event ────────────────────────────
+  // ── 3. Student signs up (college not on CampusPass) and finds the event by college search ──
   await page.goto("/auth");
   await page.getByRole("tab", { name: "Sign up" }).click();
   await page.getByText("Student", { exact: true }).click();
   await page.getByLabel("Full name").fill(student.name);
-  // college not registered on CampusPass → type its name
   await page.getByLabel("College", { exact: true }).selectOption({ label: "My college isn't listed" });
   await page.getByLabel("College name").fill("Government Arts College");
   await page.getByLabel("College email").fill(student.email);
   await page.getByLabel("Create a password").fill(student.password);
   await page.getByRole("button", { name: "Create student account" }).click();
-  await expect(page.getByRole("heading", { name: "What's on at colleges near you" })).toBeVisible();
+  await expect(page.getByText("Government Arts College isn't on CampusPass yet")).toBeVisible();
 
-  await page.getByRole("searchbox", { name: "Search events" }).fill(`hack night ${run}`);
-  await page.getByRole("link", { name: new RegExp(eventTitle) }).click();
+  const search = page.getByRole("searchbox", { name: "Search for a college" });
+  await search.fill("Imaginary University of Nowhere");
+  await expect(page.getByText("is not available on CampusPass yet")).toBeVisible();
+  await search.fill(`E2E Institute ${run}`);
+  await page.getByRole("list", { name: "Matching colleges" }).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: `E2E Institute ${run}` })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: new RegExp(eventTitle) }).click();
   await expect(page.getByRole("heading", { name: eventTitle })).toBeVisible();
   // Next keeps the previous page mounted but hidden, so always scope to the visible region
   await expect(page.getByRole("complementary").getByText("2 spots left")).toBeVisible();
@@ -116,7 +118,7 @@ test("college posts an event, student registers, college scans the ticket", asyn
   await page.getByLabel("Email").fill(collegeAdmin.email);
   await page.getByLabel("Password").fill(collegeAdmin.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: "Your events" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `E2E Institute ${run}` })).toBeVisible();
 
   await page.getByRole("link", { name: "Scan tickets" }).first().click();
   await page.getByLabel("No camera? Paste the ticket code").fill(qrToken);

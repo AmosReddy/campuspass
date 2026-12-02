@@ -12,7 +12,12 @@ export function dayAndMonth(iso: string): { day: string; month: string; weekday:
 
 export function timeRange(startIso: string, endIso: string): string {
   const t = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: TZ });
-  return `${t.format(new Date(startIso))} – ${t.format(new Date(endIso))}`;
+  const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: TZ });
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  // Events that run past midnight (24-hour hackathons) show the end date too.
+  const endsOtherDay = day.format(start) !== day.format(end);
+  return `${t.format(start)} – ${endsOtherDay ? `${day.format(end)}, ` : ""}${t.format(end)}`;
 }
 
 export function fullDate(iso: string): string {
