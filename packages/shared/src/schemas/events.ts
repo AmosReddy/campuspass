@@ -28,7 +28,8 @@ const eventFields = {
 interface EventTimes {
   startsAt: string;
   endsAt: string;
-  registrationClosesAt: string;
+  /** Optional: when omitted, registration stays open until the event starts. */
+  registrationClosesAt?: string;
 }
 
 /** Rules about time that apply whenever all three dates are known. Exported so the API can re-check after a PATCH. */
@@ -38,14 +39,25 @@ export function eventTimeErrors(v: EventTimes): { path: keyof EventTimes; messag
   if (Date.parse(v.endsAt) <= start) {
     errors.push({ path: "endsAt", message: "End time must be after the start time" });
   }
-  if (Date.parse(v.registrationClosesAt) > start) {
+  if (v.registrationClosesAt && Date.parse(v.registrationClosesAt) > start) {
     errors.push({ path: "registrationClosesAt", message: "Registration must close at or before the start time" });
   }
   return errors;
 }
 
+/**
+ * The post-event form sends title, description, venue, start, end, visibility and capacity.
+ * Category/tags/registration-closing time are optional (defaults: Other, none, "until it starts").
+ * `publish: true` = the "Post" button (create and publish in one step); false = "Save as draft".
+ */
 export const createEventSchema = z
-  .object({ ...eventFields, tags: eventFields.tags.default([]) })
+  .object({
+    ...eventFields,
+    category: eventFields.category.default("OTHER"),
+    tags: eventFields.tags.default([]),
+    registrationClosesAt: eventFields.registrationClosesAt.optional(),
+    publish: z.boolean().default(false),
+  })
   .superRefine((v, ctx) => {
     for (const e of eventTimeErrors(v)) ctx.addIssue({ code: "custom", path: [e.path], message: e.message });
   });

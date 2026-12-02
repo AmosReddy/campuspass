@@ -6,6 +6,7 @@ import { LoggerModule } from "nestjs-pino";
 import { AuthGuard } from "./common/auth/auth.guard.js";
 import { AllExceptionsFilter } from "./common/errors/http-exception.filter.js";
 import { APP_CONFIG, type AppConfig } from "./config/config.js";
+import { IdempotencyModule } from "./infra/idempotency.service.js";
 import { PrismaModule } from "./infra/prisma.service.js";
 import { QueueModule } from "./infra/queues.js";
 import type { Redis } from "ioredis";
@@ -67,6 +68,7 @@ export class AppModule {
         RedisModule,
         QueueModule,
         StorageModule,
+        IdempotencyModule,
         AuditModule,
         OutboxModule,
         HealthModule,

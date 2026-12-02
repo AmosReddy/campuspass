@@ -2,30 +2,59 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import type { AdminEventView, CreateEventInput } from "@campuspass/shared";
+import { useRef } from "react";
+import type { AdminEventView } from "@campuspass/shared";
 import { RequireRole } from "@/components/require-role";
-import { api } from "@/lib/api";
-import { EventForm } from "../../event-form";
+import { api, newIdempotencyKey } from "@/lib/api";
+import { EventForm, type EventPayload } from "../../event-form";
+
+interface PostInput {
+  payload: EventPayload;
+  publish: boolean;
+  poster: File | null;
+}
 
 export default function NewEventPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const create = useMutation({
-    mutationFn: (payload: CreateEventInput) => api<AdminEventView>("/college/events", { method: "POST", body: payload }),
-    onSuccess: async (event) => {
-      await queryClient.invalidateQueries({ queryKey: ["college-events"] });
-      router.push(`/college/events/${event.id}?created=1`);
+  // One key per form, created on the first click (not during rendering — Next prerenders this page).
+  // Every repeat click reuses it, so a double-click on "Post" can't create two events.
+  const idempotencyKey = useRef<string | null>(null);
+
+  const post = useMutation({
+    mutationFn: async ({ payload, publish, poster }: PostInput) => {
+      idempotencyKey.current ??= newIdempotencyKey();
+      const event = await api<AdminEventView>("/college/events", {
+        method: "POST",
+        body: { ...payload, publish },
+        headers: { "Idempotency-Key": idempotencyKey.current },
+      });
+      // The poster is uploaded after the event exists. If that fails, the event is still saved.
+      let posterFailed = false;
+      if (poster) {
+        const form = new FormData();
+        form.append("poster", poster);
+        await api(`/college/events/${event.id}/poster`, { method: "POST", form }).catch(() => (posterFailed = true));
+      }
+      return { event, posterFailed };
+    },
+    onSuccess: async ({ event, posterFailed }, { publish }) => {
+      await queryClient.invalidateQueries();
+      if (posterFailed) router.push(`/college/events/${event.id}?posterFailed=1`);
+      else router.push(publish ? `/college?posted=${event.id}` : `/college/events/${event.id}`);
     },
   });
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-4xl font-extrabold">Create an event</h1>
-        <p className="text-ink-soft">It&apos;s saved as a draft. Add a poster and publish it when you&apos;re ready.</p>
-      </div>
+      <h1 className="text-4xl font-extrabold">Post a new event</h1>
       <RequireRole role="COLLEGE_ADMIN">
-        <EventForm submitLabel="Save draft" pending={create.isPending} error={create.error} onSubmit={(p) => create.mutate(p)} />
+        <EventForm
+          mode="create"
+          pending={post.isPending ? (post.variables?.publish ? "post" : "draft") : null}
+          error={post.error}
+          onSubmit={(payload, publish, poster) => post.mutate({ payload, publish, poster })}
+        />
       </RequireRole>
     </div>
   );

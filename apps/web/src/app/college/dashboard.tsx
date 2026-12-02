@@ -2,84 +2,97 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import type { AdminEventView } from "@campuspass/shared";
-import { buttonClass, cn, Notice, Spinner } from "@/components/ui";
+import { EventCard } from "@/components/event-card";
+import { cn, Notice, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { fullDate } from "@/lib/format";
 
-const statusStyle: Record<string, string> = {
-  DRAFT: "bg-marigold-wash text-ink",
-  PUBLISHED: "bg-teal-wash text-teal",
-  CANCELLED: "bg-rust-wash text-rust",
+const badge: Record<string, { label: string; className: string } | undefined> = {
+  DRAFT: { label: "Draft", className: "bg-marigold-wash text-ink" },
+  CANCELLED: { label: "Cancelled", className: "bg-rust-wash text-rust" },
 };
-const statusLabel: Record<string, string> = { DRAFT: "Draft", PUBLISHED: "Published", CANCELLED: "Cancelled" };
 
+/** Institute admin home: their college's events + a "+" button to post a new one. */
 export function CollegeDashboard() {
   const { user } = useAuth();
+  const params = useSearchParams();
   const events = useQuery({ queryKey: ["college-events"], queryFn: () => api<AdminEventView[]>("/college/events") });
 
+  const now = events.dataUpdatedAt;
+  const all = events.data ?? [];
+  const upcoming = all.filter((e) => Date.parse(e.endsAt) > now).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const past = all.filter((e) => Date.parse(e.endsAt) <= now);
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-ink-soft">{user?.college?.name}</p>
-          <h1 className="text-4xl font-extrabold">Your events</h1>
-        </div>
-        <div className="flex gap-3">
-          <Link href="/college/scan" className={buttonClass({ variant: "outline" })}>
-            Scan tickets
-          </Link>
-          <Link href="/college/events/new" className={buttonClass({ variant: "accent" })}>
-            Create event
-          </Link>
-        </div>
+    <div className="space-y-8 pb-24">
+      <div className="space-y-1">
+        <p className="text-ink-soft">Your college</p>
+        <h1 className="text-4xl font-extrabold">{user?.college?.name ?? "Your events"}</h1>
       </div>
+
+      {params.get("posted") && <Notice tone="success">Event posted. Students can see it and register now.</Notice>}
 
       {events.isPending ? (
         <Spinner label="Loading your events" />
       ) : events.isError ? (
         <Notice tone="error">{events.error.message}</Notice>
-      ) : events.data.length === 0 ? (
+      ) : all.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center">
           <p className="font-display text-2xl font-bold">No events yet</p>
-          <p className="mt-2 text-ink-soft">Create your first event. It stays a draft until you publish it.</p>
+          <p className="mt-2 text-ink-soft">Tap the + button to post your first event.</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-card">
-          <table className="w-full min-w-[640px] text-left text-[15px]">
-            <thead className="border-b border-line text-sm text-ink-soft">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Event</th>
-                <th className="px-5 py-3 font-semibold">Starts</th>
-                <th className="px-5 py-3 font-semibold">Seats taken</th>
-                <th className="px-5 py-3 font-semibold">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {events.data.map((e) => (
-                <tr key={e.id} className="hover:bg-paper">
-                  <td className="px-5 py-3.5">
-                    <Link href={`/college/events/${e.id}`} className="font-semibold hover:underline">
-                      {e.title}
+        <>
+          <section aria-label="Upcoming events" className="space-y-4">
+            <h2 className="text-2xl font-bold">Upcoming</h2>
+            {upcoming.length === 0 ? (
+              <p className="text-ink-soft">No upcoming events.</p>
+            ) : (
+              <ul className="grid gap-5 lg:grid-cols-2">
+                {upcoming.map((e) => (
+                  <li key={e.id}>
+                    <EventCard event={e} href={`/college/events/${e.id}`} badge={<StatusBadge status={e.status} />} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {past.length > 0 && (
+            <section aria-label="Past events" className="space-y-4">
+              <h2 className="text-2xl font-bold">Past</h2>
+              <ul className="divide-y divide-line rounded-xl border border-line bg-card">
+                {past.map((e) => (
+                  <li key={e.id}>
+                    <Link href={`/college/events/${e.id}`} className="flex justify-between gap-3 px-5 py-3 hover:bg-paper">
+                      <span className="font-semibold">{e.title}</span>
+                      <span className="text-sm text-ink-soft">{e.reserved} registered</span>
                     </Link>
-                    {e.visibility === "COLLEGE_ONLY" && <span className="ml-2 text-sm text-ink-soft">(college only)</span>}
-                  </td>
-                  <td className="px-5 py-3.5 text-ink-soft">{fullDate(e.startsAt)}</td>
-                  <td className="px-5 py-3.5 tabular-nums">
-                    {e.reserved} / {e.capacity}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <span className={cn("rounded-full px-2.5 py-0.5 text-sm font-semibold", statusStyle[e.status])}>
-                      {statusLabel[e.status]}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
+
+      {/* The "+" button: always reachable, bottom-right */}
+      <Link
+        href="/college/events/new"
+        aria-label="Post a new event"
+        title="Post a new event"
+        className="fixed right-6 bottom-6 flex size-16 items-center justify-center rounded-full bg-marigold text-4xl leading-none font-bold text-ink shadow-[0_6px_20px_rgb(20_33_61/0.25)] hover:bg-marigold-deep hover:text-white sm:right-10 sm:bottom-10"
+      >
+        <span aria-hidden className="-mt-1">
+          +
+        </span>
+      </Link>
     </div>
   );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const b = badge[status];
+  return b ? <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", b.className)}>{b.label}</span> : null;
 }

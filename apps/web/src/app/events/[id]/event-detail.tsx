@@ -41,7 +41,9 @@ export function EventDetailView() {
         </Link>
         <div className="space-y-3">
           <p className="text-ink-soft">
-            {categoryLabel[e.category]} at <strong className="text-ink">{e.college.name}</strong>, {e.college.city}
+            {e.category !== "OTHER" && <>{categoryLabel[e.category]} at </>}
+            <strong className="text-ink">{e.college.name}</strong>
+            {e.college.city ? `, ${e.college.city}` : ""}
           </p>
           <h1 className="text-4xl font-extrabold sm:text-5xl">{e.title}</h1>
           {e.tags.length > 0 && (

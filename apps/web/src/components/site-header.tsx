@@ -7,7 +7,10 @@ import { Button, buttonClass, cn } from "./ui";
 
 function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
   const pathname = usePathname();
-  const active = pathname === href || (href !== "/" && pathname.startsWith(href));
+  // Admin "Home" (/college) also covers its event pages; everything else matches by prefix.
+  const active =
+    pathname === href ||
+    (href === "/college" ? pathname.startsWith("/college/events") : href !== "/" && pathname.startsWith(href));
   return (
     <Link
       href={href}
@@ -52,9 +55,9 @@ export function SiteHeader() {
         <Logo />
         {/* on phones the nav gets its own row so nothing wraps mid-word */}
         <nav className="order-last -ml-3 flex w-full items-center gap-1 overflow-x-auto sm:order-none sm:ml-0 sm:w-auto" aria-label="Main">
-          <NavLink href="/">Events</NavLink>
+          {isCollegeAdmin ? <NavLink href="/college">Home</NavLink> : <NavLink href="/">Home</NavLink>}
+          <NavLink href="/events">All events</NavLink>
           {isStudent && <NavLink href="/my-tickets">My tickets</NavLink>}
-          {isCollegeAdmin && <NavLink href="/college">My college</NavLink>}
           {isCollegeAdmin && <NavLink href="/college/scan">Scan tickets</NavLink>}
         </nav>
         <div className="ml-auto flex items-center gap-2 whitespace-nowrap">

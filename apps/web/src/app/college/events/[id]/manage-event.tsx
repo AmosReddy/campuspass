@@ -8,14 +8,13 @@ import {
   POSTER_ALLOWED_TYPES,
   POSTER_MAX_BYTES,
   type AdminEventView,
-  type CreateEventInput,
   type RegistrantView,
   type RegistrationStats,
 } from "@campuspass/shared";
 import { Button, buttonClass, cn, Notice, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fullDate } from "@/lib/format";
-import { EventForm } from "../../event-form";
+import { EventForm, type EventPayload } from "../../event-form";
 
 type Tab = "registrations" | "edit";
 
@@ -23,7 +22,8 @@ export function ManageEvent() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<Tab>(params.get("created") ? "edit" : "registrations");
+  const posterFailed = !!params.get("posterFailed");
+  const [tab, setTab] = useState<Tab>(posterFailed ? "edit" : "registrations");
   const event = useQuery({ queryKey: ["college-event", id], queryFn: () => api<AdminEventView>(`/college/events/${id}`) });
 
   const refresh = () =>
@@ -42,7 +42,7 @@ export function ManageEvent() {
     onSuccess: refresh,
   });
   const update = useMutation({
-    mutationFn: (payload: CreateEventInput) => api<AdminEventView>(`/college/events/${id}`, { method: "PATCH", body: payload }),
+    mutationFn: (payload: EventPayload) => api<AdminEventView>(`/college/events/${id}`, { method: "PATCH", body: payload }),
     onSuccess: refresh,
   });
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -95,6 +95,9 @@ export function ManageEvent() {
         {e.status === "DRAFT" && <Notice>This event is a draft. Students can&apos;t see it until you publish it.</Notice>}
         {e.status === "CANCELLED" && <Notice tone="error">This event is cancelled. Tickets for it no longer scan.</Notice>}
         {publish.isError && <Notice tone="error">{publish.error.message}</Notice>}
+        {posterFailed && !e.posterUrl && (
+          <Notice tone="error">The event was saved, but the poster didn&apos;t upload. Try again below.</Notice>
+        )}
         {update.isSuccess && tab === "edit" && <Notice tone="success">Changes saved.</Notice>}
       </div>
 
@@ -119,7 +122,14 @@ export function ManageEvent() {
         <Registrations eventId={id} capacity={e.capacity} />
       ) : (
         <div className="grid gap-10 lg:grid-cols-[1fr_300px]">
-          <EventForm key={e.updatedAt} event={e} submitLabel="Save changes" pending={update.isPending} error={update.error} onSubmit={(p) => update.mutate(p)} />
+          <EventForm
+            key={e.updatedAt}
+            mode="edit"
+            event={e}
+            pending={update.isPending}
+            error={update.error}
+            onSubmit={(p) => update.mutate(p)}
+          />
           <PosterUpload event={e} onUploaded={refresh} />
         </div>
       )}

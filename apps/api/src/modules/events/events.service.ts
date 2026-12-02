@@ -15,6 +15,7 @@ import {
   type UpdateEventData,
 } from "@campuspass/shared";
 import { PrismaService, type Tx } from "../../infra/prisma.service.js";
+import { IdempotencyService } from "../../infra/idempotency.service.js";
 import { StorageService } from "../../infra/storage.service.js";
 import { adminCollegeId, type AuthUser } from "../../common/auth/auth-user.js";
 import { AppError } from "../../common/errors/app-error.js";
@@ -34,6 +35,7 @@ export class EventsService {
     private readonly repo: EventsRepository,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
   // ───────────────────────────── visibility ─────────────────────────────
@@ -131,30 +133,60 @@ export class EventsService {
     return this.toAdminView(await this.loadOwn(user, id));
   }
 
-  async create(user: AuthUser, data: CreateEventData, now = new Date()): Promise<AdminEventView> {
+  /**
+   * "Post" (publish: true) creates AND publishes in one step; "Save as draft" (publish: false) only creates.
+   * With an Idempotency-Key, a double-click on Post creates exactly one event.
+   */
+  async create(
+    user: AuthUser,
+    data: CreateEventData,
+    idempotencyKey?: string,
+    now = new Date(),
+  ): Promise<AdminEventView> {
     const collegeId = this.requireAdminCollege(user);
     if (Date.parse(data.startsAt) <= now.getTime()) {
       throw AppError.validation("Start time must be in the future", {
         fieldErrors: [{ path: "startsAt", message: "Start time must be in the future" }],
       });
     }
-    const event = await this.prisma.transaction(async (tx) => {
+    const { publish, ...fields } = data;
+
+    const createInTx = async (tx: Tx): Promise<{ id: string }> => {
+      if (publish) {
+        const college = await tx.college.findUniqueOrThrow({ where: { id: collegeId }, select: { status: true } });
+        if (college.status !== "ACTIVE") throw AppError.forbidden("Your college must be verified before posting events");
+      }
       const created = await tx.event.create({
         data: {
-          ...data,
-          startsAt: new Date(data.startsAt),
-          endsAt: new Date(data.endsAt),
-          registrationClosesAt: new Date(data.registrationClosesAt),
+          ...fields,
+          startsAt: new Date(fields.startsAt),
+          endsAt: new Date(fields.endsAt),
+          // default: registration stays open until the event starts
+          registrationClosesAt: new Date(fields.registrationClosesAt ?? fields.startsAt),
           collegeId,
           createdById: user.id,
-          status: "DRAFT",
+          status: publish ? "PUBLISHED" : "DRAFT",
+          publishedAt: publish ? now : null,
         },
-        include: { college: true },
       });
-      await this.audit.record(tx, { actorId: user.id, action: "event.create", entityType: "event", entityId: created.id });
-      return created;
-    });
-    return this.toAdminView(event);
+      await this.audit.record(tx, {
+        actorId: user.id,
+        action: publish ? "event.post" : "event.create",
+        entityType: "event",
+        entityId: created.id,
+      });
+      return { id: created.id };
+    };
+
+    const { id } = await this.prisma.transaction((tx) =>
+      idempotencyKey
+        ? this.idempotency.run(tx, { userId: user.id, key: idempotencyKey, scope: "create-event", body: data }, () =>
+            createInTx(tx),
+          )
+        : createInTx(tx),
+    );
+    if (publish) this.logger.log({ eventId: id }, "Event posted");
+    return this.toAdminView(await this.prisma.db.event.findUniqueOrThrow({ where: { id }, include: { college: true } }));
   }
 
   async update(user: AuthUser, id: string, data: UpdateEventData): Promise<AdminEventView> {
@@ -163,11 +195,12 @@ export class EventsService {
       if (current.status === "CANCELLED") {
         throw AppError.conflict(ErrorCode.EVENT_NOT_EDITABLE, "Cancelled events can't be edited");
       }
-      const times = {
-        startsAt: data.startsAt ?? current.startsAt.toISOString(),
-        endsAt: data.endsAt ?? current.endsAt.toISOString(),
-        registrationClosesAt: data.registrationClosesAt ?? current.registrationClosesAt.toISOString(),
-      };
+      const startsAt = data.startsAt ?? current.startsAt.toISOString();
+      // Moving the start earlier without a closing time: close registration when it starts.
+      const registrationClosesAt =
+        data.registrationClosesAt ??
+        (Date.parse(startsAt) < current.registrationClosesAt.getTime() ? startsAt : current.registrationClosesAt.toISOString());
+      const times = { startsAt, endsAt: data.endsAt ?? current.endsAt.toISOString(), registrationClosesAt };
       const timeErrors = eventTimeErrors(times);
       if (timeErrors.length) throw AppError.validation(timeErrors[0]!.message, { fieldErrors: timeErrors });
 
@@ -193,7 +226,7 @@ export class EventsService {
           ...rest,
           startsAt: data.startsAt ? new Date(data.startsAt) : undefined,
           endsAt: data.endsAt ? new Date(data.endsAt) : undefined,
-          registrationClosesAt: data.registrationClosesAt ? new Date(data.registrationClosesAt) : undefined,
+          registrationClosesAt: new Date(registrationClosesAt),
         },
         include: { college: true },
       });
