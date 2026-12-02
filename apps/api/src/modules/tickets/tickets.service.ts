@@ -24,7 +24,8 @@ export class TicketsService {
     return tx.ticket.upsert({
       where: { registrationId },
       create: { registrationId, jti, issuedAt },
-      update: { jti, issuedAt, checkedInAt: null, checkedInById: null },
+      // a re-issued ticket is a new ticket: not checked in, and its email still has to be sent
+      update: { jti, issuedAt, checkedInAt: null, checkedInById: null, emailedAt: null },
     });
   }
 

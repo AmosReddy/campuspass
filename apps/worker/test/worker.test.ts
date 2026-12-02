@@ -12,6 +12,7 @@ import { renderTicketEmail } from "../src/email/ticket-email.js";
 import { TicketEmailService } from "../src/email/ticket-email.service.js";
 import { Database } from "../src/infra.js";
 import { OutboxRelayService } from "../src/jobs/outbox-relay.service.js";
+import { TicketEmailResender } from "../src/jobs/ticket-email-resender.service.js";
 import { EMAIL_QUEUE } from "../src/jobs/queues.js";
 import { WorkerModule } from "../src/worker.module.js";
 
@@ -113,11 +114,40 @@ describe("ticket email", () => {
     // the QR image travels as an inline (cid:) image
     const full = await (await fetch(`${MAILPIT}/message/${messages[0]!.ID}`)).json() as { Inline: unknown[]; Attachments: unknown[] };
     expect([...full.Inline, ...full.Attachments]).toHaveLength(1);
+    // recorded as sent, so the resend sweeper leaves it alone
+    expect((await db.ticket.findUniqueOrThrow({ where: { registrationId: reg.id } })).emailedAt).not.toBeNull();
   });
 
   it("skips registrations that were cancelled before the job ran", async () => {
     const { reg } = await confirmedRegistration("CANCELLED");
     await expect(app.get(TicketEmailService).send(reg.id)).resolves.toBe("skipped");
+  });
+});
+
+describe("resending ticket emails that never went out", () => {
+  const later = () => new Date(Date.now() + 10 * 60_000); // past the 5-minute grace period
+
+  it("re-queues a confirmed ticket with no email, exactly once even if the sweep runs again", async () => {
+    const { reg } = await confirmedRegistration();
+    const resender = app.get(TicketEmailResender);
+    expect(await resender.requeueMissing(later())).toBe(1);
+    expect(await resender.requeueMissing(later())).toBe(1); // still missing → found again…
+    const jobs = await emailQueue.getJobs(["waiting", "delayed", "prioritized"]);
+    expect(jobs.filter((j) => j.data.registrationId === reg.id)).toHaveLength(1); // …but queued once
+  });
+
+  it("leaves alone: tickets already emailed, too-recent tickets, cancelled ones, finished events", async () => {
+    const resender = app.get(TicketEmailResender);
+    const emailed = await confirmedRegistration();
+    await db.ticket.update({ where: { registrationId: emailed.reg.id }, data: { emailedAt: new Date() } });
+    await confirmedRegistration("CANCELLED");
+    const ended = await confirmedRegistration();
+    await db.event.update({
+      where: { id: ended.event.id },
+      data: { startsAt: new Date(Date.now() - 3 * 3_600_000), endsAt: new Date(Date.now() - 3_600_000), registrationClosesAt: new Date(Date.now() - 4 * 3_600_000) },
+    });
+    await confirmedRegistration(); // brand new — the normal path still has time
+    expect(await resender.requeueMissing(new Date())).toBe(0);
   });
 });
 

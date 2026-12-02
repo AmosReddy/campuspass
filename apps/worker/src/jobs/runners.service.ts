@@ -7,7 +7,8 @@ import { redisConnection, WORKER_CONFIG, type WorkerConfig } from "../config.js"
 import { Database, LOGGER } from "../infra.js";
 import { TicketEmailService } from "../email/ticket-email.service.js";
 import { OutboxRelayService } from "./outbox-relay.service.js";
-import { HOLDS_QUEUE } from "./queues.js";
+import { EMAIL_QUEUE, HOLDS_QUEUE } from "./queues.js";
+import { TicketEmailResender } from "./ticket-email-resender.service.js";
 
 /**
  * Starts everything the worker does:
@@ -27,7 +28,9 @@ export class RunnersService implements OnApplicationBootstrap, OnApplicationShut
     private readonly database: Database,
     private readonly email: TicketEmailService,
     private readonly relay: OutboxRelayService,
+    private readonly resender: TicketEmailResender,
     @Inject(HOLDS_QUEUE) private readonly holdsQueue: Queue,
+    @Inject(EMAIL_QUEUE) private readonly emailQueue: Queue,
     @Inject(WORKER_CONFIG) private readonly config: WorkerConfig,
     @Inject(LOGGER) private readonly log: Logger,
   ) {}
@@ -38,7 +41,10 @@ export class RunnersService implements OnApplicationBootstrap, OnApplicationShut
     this.workers.push(
       new Worker(
         Queues.EMAIL,
-        async (job: Job<{ registrationId: string }>) => this.email.send(job.data.registrationId),
+        async (job: Job<{ registrationId?: string }>) => {
+          if (job.name === Jobs.RESEND_MISSING_TICKET_EMAILS) return this.resender.requeueMissing();
+          return this.email.send(job.data.registrationId!);
+        },
         { connection, concurrency: 5 },
       ),
       new Worker(
@@ -68,6 +74,12 @@ export class RunnersService implements OnApplicationBootstrap, OnApplicationShut
       "sweep-expired-holds",
       { every: this.config.HOLD_SWEEP_EVERY_MS },
       { name: Jobs.SWEEP_EXPIRED_HOLDS, data: {}, opts: { removeOnComplete: 100, removeOnFail: 100 } },
+    );
+    // Safety net for ticket emails lost by the queue (e.g. Redis restarted on the free tier).
+    await this.emailQueue.upsertJobScheduler(
+      "resend-missing-ticket-emails",
+      { every: this.config.TICKET_EMAIL_RESEND_EVERY_MS },
+      { name: Jobs.RESEND_MISSING_TICKET_EMAILS, data: {}, opts: { removeOnComplete: 100, removeOnFail: 100 } },
     );
 
     this.pollOutbox();

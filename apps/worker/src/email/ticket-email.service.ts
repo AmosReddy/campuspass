@@ -71,6 +71,12 @@ export class TicketEmailService {
       ],
       headers: { "X-CampusPass-Registration": reg.id },
     });
+    // Record that THIS ticket (this jti) was emailed. If the ticket was re-issued meanwhile, the
+    // jti no longer matches and the new ticket still counts as "not emailed".
+    await this.database.db.ticket.updateMany({
+      where: { id: reg.ticket.id, jti: reg.ticket.jti },
+      data: { emailedAt: new Date() },
+    });
     this.log.info({ registrationId, eventId: reg.eventId }, "Ticket email sent");
     return "sent";
   }

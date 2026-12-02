@@ -213,10 +213,10 @@ function Registrations({ eventId, capacity }: { eventId: string; capacity: numbe
         <p className="text-ink-soft">No registrations yet.</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-card">
-          <table className="w-full min-w-[760px] text-left text-[15px]">
+          <table className="w-full min-w-[640px] text-left text-[15px]">
             <thead className="border-b border-line text-sm text-ink-soft">
               <tr>
-                {["Name", "College", "Email", "Phone", "Dept / year", "Status"].map((h) => (
+                {["Name", "College", "Email", "Phone", "Status"].map((h) => (
                   <th key={h} className="px-4 py-3 font-semibold">
                     {h}
                   </th>
@@ -227,12 +227,9 @@ function Registrations({ eventId, capacity }: { eventId: string; capacity: numbe
               {items.map((r) => (
                 <tr key={r.registrationId}>
                   <td className="px-4 py-3 font-semibold">{r.fullName}</td>
-                  <td className="px-4 py-3 text-ink-soft">{r.studentCollege ?? "Not listed"}</td>
+                  <td className="px-4 py-3 text-ink-soft">{r.collegeName ?? "—"}</td>
                   <td className="px-4 py-3">{r.email}</td>
                   <td className="px-4 py-3 tabular-nums">{r.phone}</td>
-                  <td className="px-4 py-3 text-ink-soft">
-                    {r.department}, year {r.yearOfStudy}
-                  </td>
                   <td className="px-4 py-3">
                     {r.status === "CANCELLED" ? (
                       <span className="text-rust">Cancelled</span>

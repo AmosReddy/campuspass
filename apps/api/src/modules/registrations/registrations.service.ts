@@ -181,8 +181,7 @@ export class RegistrationsService {
           cancelledAt: null,
           fullName: details.fullName,
           phone: details.phone,
-          department: details.department,
-          yearOfStudy: details.yearOfStudy,
+          collegeName: details.collegeName,
         },
       });
       const ticket = await this.tickets.issue(tx, reg.id);
@@ -332,9 +331,8 @@ export class RegistrationsService {
         fullName: r.fullName,
         email: person?.email ?? "",
         phone: r.phone,
-        department: r.department,
-        yearOfStudy: r.yearOfStudy,
-        studentCollege: person?.collegeName ?? null,
+        // what they typed on the form; older registrations fall back to their account's college
+        collegeName: r.collegeName ?? person?.collegeName ?? null,
         registeredAt: (r.confirmedAt ?? r.createdAt).toISOString(),
         checkedInAt: checkedInAt?.toISOString() ?? null,
       });

@@ -8,9 +8,13 @@ import { Button, buttonClass, cn } from "./ui";
 function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
   const pathname = usePathname();
   // Admin "Home" (/college) also covers its event pages; everything else matches by prefix.
+  // Admin "Home" (/college) also covers its event pages. "/" and "/events" match exactly, because
+  // event pages (/events/…) are reached from Home as often as from "All events".
   const active =
     pathname === href ||
-    (href === "/college" ? pathname.startsWith("/college/events") : href !== "/" && pathname.startsWith(href));
+    (href === "/college"
+      ? pathname.startsWith("/college/events")
+      : href !== "/" && href !== "/events" && pathname.startsWith(href));
   return (
     <Link
       href={href}

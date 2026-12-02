@@ -128,9 +128,8 @@ export interface RegistrantView {
   fullName: string | null;
   email: string;
   phone: string | null;
-  department: string | null;
-  yearOfStudy: number | null;
-  studentCollege: string | null;
+  /** College as typed on the registration form. */
+  collegeName: string | null;
   registeredAt: string;
   checkedInAt: string | null;
 }

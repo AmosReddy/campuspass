@@ -179,11 +179,11 @@ describe("confirming", () => {
       .http()
       .post(`/api/v1/holds/${hold.registrationId}/confirm`)
       .set("Authorization", `Bearer ${s.token}`)
-      .send({ ...details, phone: "abc", yearOfStudy: 9 })
+      .send({ ...details, phone: "abc", collegeName: "" })
       .expect(400);
     expect(res.body.error.code).toBe("VALIDATION_FAILED");
     expect(res.body.error.details.fieldErrors.map((f: { path: string }) => f.path)).toEqual(
-      expect.arrayContaining(["phone", "yearOfStudy"]),
+      expect.arrayContaining(["phone", "collegeName"]),
     );
   });
 
