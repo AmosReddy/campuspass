@@ -191,7 +191,10 @@ pnpm dev                     # run web (:3000), api (:4000), worker
 pnpm lint && pnpm typecheck  # static checks
 pnpm test                    # unit + integration tests (real Postgres/Redis/Mailpit)
 pnpm test:e2e                # Playwright (after pnpm build)
+docker build -f apps/api/Dockerfile -t campuspass-api .   # the image Render deploys (api + worker)
 ```
+
+Deployment: see docs/DEPLOYMENT.md (Vercel + Render + Neon + Supabase + Gmail, ADR-0006).
 
 Local URLs: app http://localhost:3000 · API http://localhost:4000/api/v1 · Mailpit http://localhost:8025
 

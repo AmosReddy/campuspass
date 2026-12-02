@@ -50,6 +50,7 @@ export class AppModule {
             },
             redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
             transport: config.isProduction || config.NODE_ENV === "test" ? undefined : { target: "pino-pretty", options: { singleLine: true } },
+            customProps: (req) => ({ clientIp: (req as { ip?: string }).ip }),
             autoLogging: { ignore: (req) => req.url?.startsWith("/api/v1/health") ?? false },
           },
         }),

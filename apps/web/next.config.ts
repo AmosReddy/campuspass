@@ -19,6 +19,16 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  /**
+   * The browser calls /api/v1/* on the SAME site as the web app, and Next.js forwards it to the API.
+   * Why: the refresh-token cookie is httpOnly + SameSite. If the browser called the API's own domain
+   * (e.g. *.onrender.com from *.vercel.app) the cookie would be "third-party" and browsers block it.
+   * Same setup locally and in production → no CORS, no cookie surprises.
+   */
+  async rewrites() {
+    const apiOrigin = process.env.API_ORIGIN?.replace(/\/$/, "");
+    return apiOrigin ? [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }] : [];
+  },
 };
 
 export default nextConfig;

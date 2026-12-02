@@ -24,6 +24,11 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   TICKET_SIGNING_SECRET: z.string().min(32, "TICKET_SIGNING_SECRET must be at least 32 characters"),
   COLLEGE_VERIFICATION_ENABLED: bool,
+  /**
+   * How many proxies sit in front of the API (used to find the real client IP for rate limiting).
+   * Local: 1 (the Next.js proxy). Production: 2 (Vercel → Render load balancer).
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   RATE_LIMIT_ENABLED: z
     .enum(["true", "false", "1", "0"])
     .default("true")

@@ -11,7 +11,7 @@ import type { AppConfig } from "./config/config.js";
 export async function createApp(config: AppConfig): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), { bufferLogs: true });
   app.useLogger(app.get(Logger));
-  app.set("trust proxy", 1); // correct client IPs for rate limiting behind a load balancer
+  app.set("trust proxy", config.TRUST_PROXY_HOPS); // real client IPs for rate limiting behind proxies
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({
