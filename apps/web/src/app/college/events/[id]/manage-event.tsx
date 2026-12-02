@@ -71,6 +71,11 @@ export function ManageEvent() {
               </Button>
             )}
             {e.status === "PUBLISHED" && (
+              <Link href={`/college/events/${e.id}/scan`} className={buttonClass({ variant: "accent" })}>
+                Scan event attenders
+              </Link>
+            )}
+            {e.status === "PUBLISHED" && (
               <Link href={`/events/${e.id}`} className={buttonClass({ variant: "outline" })}>
                 View public page
               </Link>

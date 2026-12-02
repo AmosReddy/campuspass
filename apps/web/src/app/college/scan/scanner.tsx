@@ -18,9 +18,11 @@ function describeFailure(err: unknown): Outcome {
     case "TICKET_ALREADY_USED":
       return {
         kind: "fail",
-        title: "Already checked in",
-        detail: `${d.attendeeName ?? "This ticket"} was checked in ${d.checkedInAt ? fullDate(d.checkedInAt) : "earlier"}.`,
+        title: "Already verified",
+        detail: `${d.attendeeName ?? "This ticket"} was already scanned at ${d.checkedInAt ? fullDate(d.checkedInAt) : "an earlier time"}.`,
       };
+    case "TICKET_WRONG_EVENT":
+      return { kind: "fail", title: "Different event", detail: `This ticket is for "${d.eventTitle ?? "another event"}". Don't admit here.` };
     case "TICKET_WRONG_COLLEGE":
       return { kind: "fail", title: "Not your event", detail: `This ticket is for ${d.eventTitle ?? "an event"} at ${d.collegeName ?? "another college"}.` };
     case "TICKET_CANCELLED":
@@ -34,7 +36,11 @@ function describeFailure(err: unknown): Outcome {
   }
 }
 
-export function Scanner() {
+/**
+ * Camera QR scanner with a paste-the-code fallback.
+ * With `eventId` (opened from an event's page) only that event's tickets are accepted.
+ */
+export function Scanner({ eventId }: { eventId?: string } = {}) {
   const video = useRef<HTMLVideoElement>(null);
   const [camera, setCamera] = useState<"off" | "starting" | "on" | "error">("off");
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -44,7 +50,8 @@ export function Scanner() {
   const lastScan = useRef<{ token: string; at: number } | null>(null);
 
   const checkin = useMutation({
-    mutationFn: (token: string) => api<CheckinResult>("/college/checkin", { method: "POST", body: { token } }),
+    mutationFn: (token: string) =>
+      api<CheckinResult>(eventId ? `/college/events/${eventId}/checkin` : "/college/checkin", { method: "POST", body: { token } }),
     onSuccess: (result) => setOutcome({ kind: "ok", result }),
     onError: (err) => setOutcome(describeFailure(err)),
   });
@@ -121,7 +128,7 @@ export function Scanner() {
           <div className="rounded-xl border border-line bg-card p-6 text-ink-soft">Checking ticket…</div>
         ) : outcome?.kind === "ok" ? (
           <div className="rounded-xl bg-teal p-6 text-white">
-            <p className="font-display text-3xl font-extrabold">Admit</p>
+            <p className="font-display text-3xl font-extrabold">Student verified</p>
             <p className="mt-1 text-xl font-semibold">{outcome.result.attendeeName}</p>
             <p className="mt-1 text-white/85">{outcome.result.eventTitle}</p>
           </div>

@@ -121,3 +121,45 @@ it("the admin's stats count the check-in", async () => {
     .expect(200);
   expect(res.body.stats).toMatchObject({ confirmed: 1, checkedIn: 1 });
 });
+
+describe("Scan event attenders (scanner opened from one event's page)", () => {
+  const scanFor = (eventId: string, token: string, bearer = adminToken) =>
+    ctx.http().post(`/api/v1/college/events/${eventId}/checkin`).set("Authorization", `Bearer ${bearer}`).send({ token });
+
+  it("verifies a ticket for this event and queues exactly one welcome email", async () => {
+    const t = await ticketFor();
+    const ok = await scanFor(t.event.id, t.qrToken).expect(200);
+    expect(ok.body).toMatchObject({ status: "CHECKED_IN", attendeeName: details.fullName });
+
+    const again = await scanFor(t.event.id, t.qrToken).expect(422);
+    expect(again.body.error.code).toBe("TICKET_ALREADY_USED");
+    expect(await ctx.db.outboxEvent.count({ where: { type: "checkin.completed" } })).toBe(1);
+  });
+
+  it("rejects a ticket for ANOTHER event of the same college", async () => {
+    const t = await ticketFor({ title: "Hack Night" });
+    const otherEvent = await createEvent(ctx.db, college.id, admin.id, {
+      title: "Dance Night",
+      startsInMs: HOUR,
+      closesBeforeStartMs: 30 * 60_000,
+    });
+    const res = await scanFor(otherEvent.id, t.qrToken).expect(422);
+    expect(res.body.error).toMatchObject({ code: "TICKET_WRONG_EVENT", details: { eventTitle: "Hack Night" } });
+    // and it was NOT checked in by the wrong gate
+    expect((await ctx.db.ticket.findFirstOrThrow({ where: { registrationId: t.registrationId } })).checkedInAt).toBeNull();
+  });
+
+  it("another college can't open this event's scanner (404)", async () => {
+    const t = await ticketFor();
+    const other = await createCollege(ctx.db, "other.edu");
+    const otherAdmin = await createCollegeAdmin(ctx.db, other);
+    await scanFor(t.event.id, t.qrToken, await tokenFor(ctx, otherAdmin.id)).expect(404);
+  });
+
+  it("ten phones scanning the same QR at once → one success, one welcome email", async () => {
+    const t = await ticketFor();
+    const results = await Promise.all(Array.from({ length: 10 }, () => scanFor(t.event.id, t.qrToken)));
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(await ctx.db.outboxEvent.count({ where: { type: "checkin.completed" } })).toBe(1);
+  });
+});

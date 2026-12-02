@@ -1,6 +1,8 @@
 import { DynamicModule, Module } from "@nestjs/common";
 import { WORKER_CONFIG, type WorkerConfig } from "./config.js";
+import { Mailer } from "./email/mailer.js";
 import { TicketEmailService } from "./email/ticket-email.service.js";
+import { WelcomeEmailService } from "./email/welcome-email.service.js";
 import { InfraModule } from "./infra.js";
 import { OutboxRelayService } from "./jobs/outbox-relay.service.js";
 import { QueuesModule } from "./jobs/queues.js";
@@ -21,8 +23,15 @@ export class WorkerModule {
     return {
       module: WorkerModule,
       imports: [ConfigModule.forRoot(config), InfraModule, QueuesModule],
-      providers: [TicketEmailService, OutboxRelayService, TicketEmailResender, ...(startRunners ? [RunnersService] : [])],
-      exports: [TicketEmailService, OutboxRelayService, TicketEmailResender],
+      providers: [
+        Mailer,
+        TicketEmailService,
+        WelcomeEmailService,
+        OutboxRelayService,
+        TicketEmailResender,
+        ...(startRunners ? [RunnersService] : []),
+      ],
+      exports: [TicketEmailService, WelcomeEmailService, OutboxRelayService, TicketEmailResender],
     };
   }
 }

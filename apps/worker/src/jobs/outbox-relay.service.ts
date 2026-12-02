@@ -68,6 +68,21 @@ export class OutboxRelayService {
         );
         return;
       }
+      case OutboxEventType.CHECKIN_COMPLETED: {
+        const { registrationId } = payload as { registrationId: string };
+        await this.emailQueue.add(
+          Jobs.SEND_WELCOME_EMAIL,
+          { registrationId },
+          {
+            jobId: `outbox-${outboxId}`,
+            attempts: 4,
+            backoff: { type: "exponential", delay: 5_000 },
+            removeOnComplete: 1000,
+            removeOnFail: false,
+          },
+        );
+        return;
+      }
       default:
         this.log.warn({ type, outboxId }, "Unknown outbox event type — marking processed");
     }

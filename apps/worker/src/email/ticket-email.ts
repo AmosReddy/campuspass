@@ -56,3 +56,45 @@ export function renderTicketEmail(d: TicketEmailData): { subject: string; html: 
 </body></html>`;
   return { subject, html, text };
 }
+
+export interface WelcomeEmailData {
+  attendeeName: string;
+  eventTitle: string;
+  collegeName: string;
+  venue: string;
+  startsAt: Date;
+  endsAt: Date;
+}
+
+/** Sent right after the student's QR is scanned at the gate. */
+export function renderWelcomeEmail(d: WelcomeEmailData): { subject: string; html: string; text: string } {
+  const when = formatWhen(d.startsAt, d.endsAt);
+  const subject = `Welcome to ${d.eventTitle}!`;
+  const text = [
+    `Hi ${d.attendeeName},`,
+    ``,
+    `Welcome to ${d.eventTitle} at ${d.collegeName}! You've been checked in.`,
+    `Where: ${d.venue}`,
+    `When: ${when}`,
+    ``,
+    `Have a great time.`,
+    `— CampusPass`,
+  ].join("\n");
+
+  const html = `<!doctype html>
+<html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px">
+    <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden">
+      <tr><td style="background:#0f766e;color:#ffffff;padding:20px 24px;font-size:18px;font-weight:bold">You're in ✓</td></tr>
+      <tr><td style="padding:24px">
+        <p style="margin:0 0 12px">Hi ${escape(d.attendeeName)},</p>
+        <p style="margin:0 0 16px">Welcome to <strong>${escape(d.eventTitle)}</strong> at ${escape(d.collegeName)}! You've been checked in.</p>
+        <p style="margin:0 0 4px"><strong>Where:</strong> ${escape(d.venue)}</p>
+        <p style="margin:0 0 16px"><strong>When:</strong> ${escape(when)}</p>
+        <p style="margin:0">Have a great time.</p>
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`;
+  return { subject, html, text };
+}
