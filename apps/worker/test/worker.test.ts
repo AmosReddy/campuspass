@@ -10,6 +10,7 @@ import type { PrismaClient } from "@campuspass/db";
 import { loadConfig } from "../src/config.js";
 import { renderTicketEmail } from "../src/email/ticket-email.js";
 import { TicketEmailService } from "../src/email/ticket-email.service.js";
+import { WelcomeEmailService } from "../src/email/welcome-email.service.js";
 import { Database } from "../src/infra.js";
 import { OutboxRelayService } from "../src/jobs/outbox-relay.service.js";
 import { TicketEmailResender } from "../src/jobs/ticket-email-resender.service.js";
@@ -165,4 +166,30 @@ it("escapes event text in the email HTML (no HTML injection)", () => {
   expect(mail.html).not.toContain("<script>");
   expect(mail.html).toContain("&lt;script&gt;");
   expect(mail.text).toContain("10:00 am – 1:00 pm IST");
+});
+
+describe("welcome email after check-in", () => {
+  it("the relay queues it from a checkin.completed outbox row", async () => {
+    const { reg } = await confirmedRegistration();
+    await db.outboxEvent.deleteMany();
+    await db.outboxEvent.create({ data: { type: "checkin.completed", payload: { registrationId: reg.id } } });
+    expect(await app.get(OutboxRelayService).relayOnce()).toBe(1);
+    const jobs = await emailQueue.getJobs(["waiting", "delayed", "prioritized"]);
+    expect(jobs.map((j) => [j.name, j.data.registrationId])).toEqual([["send-welcome-email", reg.id]]);
+  });
+
+  it("sends 'Welcome to <event>!' to the student once they're checked in", async () => {
+    const { reg, student } = await confirmedRegistration();
+    const welcome = app.get(WelcomeEmailService);
+    await expect(welcome.send(reg.id)).resolves.toBe("skipped"); // not scanned yet
+    await db.ticket.update({ where: { registrationId: reg.id }, data: { checkedInAt: new Date() } });
+    await expect(welcome.send(reg.id)).resolves.toBe("sent");
+
+    let subjects: string[] = [];
+    for (let i = 0; i < 20 && !subjects.some((s) => s.startsWith("Welcome to")); i++) {
+      subjects = (await mailsTo(student.email)).map((m) => m.Subject);
+      if (!subjects.length) await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(subjects.some((s) => s.startsWith("Welcome to Hack Night"))).toBe(true);
+  });
 });

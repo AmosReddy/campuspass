@@ -130,12 +130,27 @@ test("college posts an event, student registers, college scans the ticket", asyn
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("heading", { name: `E2E Institute ${run}` })).toBeVisible();
 
-  await page.getByRole("link", { name: "Scan tickets" }).first().click();
+  // admin opens the event → "Scan event attenders"
+  await page.getByRole("region", { name: "Upcoming events" }).getByRole("link", { name: new RegExp(eventTitle) }).click();
+  await page.getByRole("link", { name: "Scan event attenders" }).click();
+  await expect(page.getByRole("heading", { name: "Scan event attenders" })).toBeVisible();
+  // (camera scanning can't run headless; the paste box sends the same code the camera would read)
   await page.getByLabel("No camera? Paste the ticket code").fill(qrToken);
   await page.getByRole("button", { name: "Check ticket" }).click();
-  await expect(page.getByText("Admit", { exact: true })).toBeVisible();
-  await expect(page.getByText(student.name)).toBeVisible();
+  await expect(page.getByText("Student verified", { exact: true })).toBeVisible();
+  await expect(page.getByText(student.name).filter({ visible: true })).toBeVisible();
 
+  // edge case: the same QR again
   await page.getByRole("button", { name: "Check ticket" }).click();
-  await expect(page.getByText("Already checked in")).toBeVisible();
+  await expect(page.getByText("Already verified", { exact: true })).toBeVisible();
+
+  // ── 7. The student gets "Welcome to the event" by email — exactly once ──────
+  const welcomeMails = async () => {
+    const res = await request.get(`http://localhost:8025/api/v1/search?query=${encodeURIComponent(`to:"${student.email}"`)}`);
+    const body = (await res.json()) as { messages: { Subject: string }[] };
+    return body.messages.filter((m) => m.Subject === `Welcome to ${eventTitle}!`).length;
+  };
+  await expect.poll(welcomeMails, { timeout: 20_000 }).toBe(1);
+  await page.waitForTimeout(3000); // give a (wrong) second email time to appear
+  expect(await welcomeMails()).toBe(1);
 });

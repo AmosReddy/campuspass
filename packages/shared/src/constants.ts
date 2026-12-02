@@ -19,6 +19,8 @@ export const IDEMPOTENCY_HEADER = "idempotency-key";
 /** Names of domain events written to the outbox table. */
 export const OutboxEventType = {
   REGISTRATION_CONFIRMED: "registration.confirmed",
+  /** A ticket was scanned at the gate → send the "welcome to the event" email. */
+  CHECKIN_COMPLETED: "checkin.completed",
 } as const;
 export type OutboxEventType = (typeof OutboxEventType)[keyof typeof OutboxEventType];
 
@@ -29,6 +31,7 @@ export const Queues = {
 } as const;
 export const Jobs = {
   SEND_TICKET_EMAIL: "send-ticket-email",
+  SEND_WELCOME_EMAIL: "send-welcome-email",
   EXPIRE_HOLD: "expire-hold",
   SWEEP_EXPIRED_HOLDS: "sweep-expired-holds",
   RESEND_MISSING_TICKET_EMAILS: "resend-missing-ticket-emails",

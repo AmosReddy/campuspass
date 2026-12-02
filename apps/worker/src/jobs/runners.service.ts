@@ -6,6 +6,7 @@ import { Jobs, Queues } from "@campuspass/shared";
 import { redisConnection, WORKER_CONFIG, type WorkerConfig } from "../config.js";
 import { Database, LOGGER } from "../infra.js";
 import { TicketEmailService } from "../email/ticket-email.service.js";
+import { WelcomeEmailService } from "../email/welcome-email.service.js";
 import { OutboxRelayService } from "./outbox-relay.service.js";
 import { EMAIL_QUEUE, HOLDS_QUEUE } from "./queues.js";
 import { TicketEmailResender } from "./ticket-email-resender.service.js";
@@ -29,6 +30,7 @@ export class RunnersService implements OnApplicationBootstrap, OnApplicationShut
     private readonly email: TicketEmailService,
     private readonly relay: OutboxRelayService,
     private readonly resender: TicketEmailResender,
+    private readonly welcome: WelcomeEmailService,
     @Inject(HOLDS_QUEUE) private readonly holdsQueue: Queue,
     @Inject(EMAIL_QUEUE) private readonly emailQueue: Queue,
     @Inject(WORKER_CONFIG) private readonly config: WorkerConfig,
@@ -43,6 +45,7 @@ export class RunnersService implements OnApplicationBootstrap, OnApplicationShut
         Queues.EMAIL,
         async (job: Job<{ registrationId?: string }>) => {
           if (job.name === Jobs.RESEND_MISSING_TICKET_EMAILS) return this.resender.requeueMissing();
+          if (job.name === Jobs.SEND_WELCOME_EMAIL) return this.welcome.send(job.data.registrationId!);
           return this.email.send(job.data.registrationId!);
         },
         { connection, concurrency: 5 },

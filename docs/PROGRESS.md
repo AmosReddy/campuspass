@@ -11,7 +11,7 @@
 - [x] Phase 2 — one login / sign-up page (`/auth`; institute domain from admin email; public email providers blocked; unlisted college name for students)
 - [x] Phase 3 — student home (my college's events + college search, "not available"), college pages, admin home with + button, Post = create+publish, idempotent posting
 - [x] Phase 4 — registration form (name, college, phone, fixed account email) + "Registration completed" page with QR; email resend sweeper (tickets.emailed_at)
-- [ ] Phase 5 — scan event attenders + welcome email
+- [x] Phase 5 — "Scan event attenders" per event (other events' tickets refused), "Student verified", "Welcome to <event>!" email via outbox (exactly once)
 - [ ] Phase 6 — live verification + docs
 
 ## Phase 0 (prototype) — done
@@ -61,6 +61,7 @@
 6. Deploy to free tiers (Vercel, Render, Neon, Upstash, R2, Resend).
 
 ## Session log
+- **2026-12-02** — Phase 5. Check-in + welcome-email outbox row in one transaction; E2E asserts exactly one welcome email. 132 unit/integration tests + E2E.
 - **2026-12-02** — Phase 4. Tests caught: "+91 12345…" passing as an international number → fixed. Added a migration guard test (fails if any migration drops the search index / CHECK constraint). 126 unit/integration tests.
 - **2026-12-02** — Phase 3. Tests caught: LIKE wildcards in college search ("%%" matched everything) → escaped; a test-only timestamp bug in the idempotency test. Screenshot review led to: search also matches the email domain ("nit" → nitt.edu); multi-day events show the end date. Old all-events browser kept at /events. 104 unit/integration tests.
 - **2026-12-02** — Phase 2: single /auth page, simplified sign-up, migration `v1_simple_signup` (Prisma tried to drop the search index — removed by hand, as documented). 65 API tests.

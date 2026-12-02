@@ -56,8 +56,8 @@ export class TicketsService {
    * The "check in only once" rule as ONE atomic statement: it only succeeds while checked_in_at is
    * still NULL. Two volunteers scanning the same QR at the same instant → exactly one gets `true`.
    */
-  async markCheckedIn(ticketId: string, byUserId: string, now: Date): Promise<boolean> {
-    const updated = await this.prisma.db.$executeRaw`
+  async markCheckedIn(ticketId: string, byUserId: string, now: Date, tx: Tx = this.prisma.db): Promise<boolean> {
+    const updated = await tx.$executeRaw`
       UPDATE tickets SET checked_in_at = ${now}, checked_in_by_id = ${byUserId}::uuid
       WHERE id = ${ticketId}::uuid AND checked_in_at IS NULL`;
     return updated === 1;

@@ -1,10 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
-import nodemailer, { type Transporter } from "nodemailer";
 import type { Logger } from "pino";
 import QRCode from "qrcode";
 import { signTicketToken } from "@campuspass/shared/server";
 import { WORKER_CONFIG, type WorkerConfig } from "../config.js";
 import { Database, LOGGER } from "../infra.js";
+import { Mailer } from "./mailer.js";
 import { renderTicketEmail } from "./ticket-email.js";
 
 export type SendResult = "sent" | "skipped";
@@ -16,20 +16,12 @@ export type SendResult = "sent" | "skipped";
  */
 @Injectable()
 export class TicketEmailService {
-  private readonly transport: Transporter;
-
   constructor(
     private readonly database: Database,
+    private readonly mailer: Mailer,
     @Inject(WORKER_CONFIG) private readonly config: WorkerConfig,
     @Inject(LOGGER) private readonly log: Logger,
-  ) {
-    this.transport = nodemailer.createTransport({
-      host: config.SMTP_HOST,
-      port: config.SMTP_PORT,
-      secure: config.SMTP_PORT === 465,
-      auth: config.SMTP_USER ? { user: config.SMTP_USER, pass: config.SMTP_PASS } : undefined,
-    });
-  }
+  ) {}
 
   async send(registrationId: string): Promise<SendResult> {
     const reg = await this.database.db.registration.findUnique({
@@ -60,8 +52,7 @@ export class TicketEmailService {
       qrCid,
     });
 
-    await this.transport.sendMail({
-      from: this.config.MAIL_FROM,
+    await this.mailer.send({
       to: reg.user.email, // always the account's registered email
       subject: mail.subject,
       text: mail.text,
