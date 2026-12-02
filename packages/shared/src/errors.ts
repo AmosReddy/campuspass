@@ -1,0 +1,41 @@
+/**
+ * Every API error has the same JSON shape so the frontend can handle errors in one place:
+ *   { "error": { "code": "EVENT_FULL", "message": "...", "details"?: ..., "requestId": "..." } }
+ */
+export const ErrorCode = {
+  VALIDATION_FAILED: "VALIDATION_FAILED",
+  UNAUTHENTICATED: "UNAUTHENTICATED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  RATE_LIMITED: "RATE_LIMITED",
+  INTERNAL: "INTERNAL",
+
+  EMAIL_TAKEN: "EMAIL_TAKEN",
+  EMAIL_DOMAIN_TAKEN: "EMAIL_DOMAIN_TAKEN",
+  INVALID_CREDENTIALS: "INVALID_CREDENTIALS",
+
+  EVENT_FULL: "EVENT_FULL",
+  REGISTRATION_CLOSED: "REGISTRATION_CLOSED",
+  ALREADY_REGISTERED: "ALREADY_REGISTERED",
+  HOLD_EXPIRED: "HOLD_EXPIRED",
+  CAPACITY_BELOW_RESERVED: "CAPACITY_BELOW_RESERVED",
+  EVENT_NOT_EDITABLE: "EVENT_NOT_EDITABLE",
+  IDEMPOTENCY_KEY_REUSED: "IDEMPOTENCY_KEY_REUSED",
+
+  TICKET_INVALID: "TICKET_INVALID",
+  TICKET_WRONG_COLLEGE: "TICKET_WRONG_COLLEGE",
+  TICKET_ALREADY_USED: "TICKET_ALREADY_USED",
+  TICKET_CANCELLED: "TICKET_CANCELLED",
+  CHECKIN_NOT_OPEN: "CHECKIN_NOT_OPEN",
+} as const;
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+export interface ApiErrorBody {
+  error: {
+    code: ErrorCode;
+    message: string;
+    details?: unknown;
+    requestId?: string;
+  };
+}

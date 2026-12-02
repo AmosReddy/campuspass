@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+/*
+ * CampusPass design tokens.
+ * Ink navy for text, cool paper background, marigold (the garlands at every college fest) as the
+ * single accent. Teal = confirmed / checked in. Rust = errors.
+ */
+@theme {
+  --color-ink: #14213d;
+  --color-ink-soft: #4a5570;
+  --color-paper: #f4f6f9;
+  --color-card: #ffffff;
+  --color-line: #d9dee7;
+  --color-marigold: #f2a900;
+  --color-marigold-deep: #b97f00;
+  --color-marigold-wash: #fff4d6;
+  --color-teal: #0f766e;
+  --color-teal-wash: #e3f4f1;
+  --color-rust: #b23a0e;
+  --color-rust-wash: #fbe9e2;
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.55;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-marigold);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * The ticket stub — the one bold element. A card with semicircle notches on both sides at the
+ * perforation line, and a dashed tear line between the stub (date) and the body.
+ *   --notch-at: where the perforation sits (from the top for vertical stubs, from the left for horizontal).
+ */
+@utility ticket {
+  position: relative;
+  background: var(--color-card);
+  border-radius: 14px;
+  --notch: 11px;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--notch-at, 96px) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--notch-at, 96px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at var(--notch-at, 96px) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--notch-at, 96px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+
+/* Same stub, perforation running across (notches on the left and right edges at --notch-at from the top). */
+@utility ticket-across {
+  position: relative;
+  background: var(--color-card);
+  border-radius: 14px;
+  --notch: 11px;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--notch-at, 120px), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--notch-at, 120px), #0000 98%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--notch-at, 120px), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--notch-at, 120px), #0000 98%, #000) right / 51% 100% no-repeat;
+}
+
+@utility perforation {
+  border-left: 2px dashed var(--color-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,6 @@
+# Keep LF line endings in the repo on every OS (Prisma checksums migration files byte-for-byte).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
