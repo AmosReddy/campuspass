@@ -117,7 +117,7 @@ function RegisterPanel({ event }: { event: EventDetail }) {
   if (status === "loading") return null;
   if (status === "anonymous") {
     return (
-      <Link href={`/login?next=/events/${event.id}`} className={buttonClass({ variant: "accent", size: "lg", className: "w-full" })}>
+      <Link href={`/auth?next=/events/${event.id}`} className={buttonClass({ variant: "accent", size: "lg", className: "w-full" })}>
         Log in to register
       </Link>
     );

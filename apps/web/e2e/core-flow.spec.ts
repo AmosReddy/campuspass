@@ -29,15 +29,18 @@ async function logOut(page: Page) {
 }
 
 test("college posts an event, student registers, college scans the ticket", async ({ page, request }) => {
-  // ── 1. College registers ─────────────────────────────────────────────
-  await page.goto("/college/signup");
-  await page.getByLabel("College name").fill(`E2E Institute ${run}`);
-  await page.getByLabel("Address").fill("12 Lake Road");
-  await page.getByLabel("City").fill("Chennai");
-  await page.getByLabel("Official email domain").fill(domain);
+  // ── 1. Institute admin signs up on the single /auth page ────────────────
+  await page.goto("/college/signup"); // old URL still works → redirects to /auth
+  await expect(page).toHaveURL(/\/auth\?mode=signup&type=institute/);
+  await expect(page.getByRole("radio", { name: "Institute admin" })).toBeChecked();
   await page.getByLabel("Your name").fill("Events Office");
-  await page.getByLabel("Your college email").fill(collegeAdmin.email);
-  await page.getByLabel("Password").fill(collegeAdmin.password);
+  await page.getByLabel("College name").fill(`E2E Institute ${run}`);
+  // edge case: a Gmail address can't register a college
+  await page.getByLabel("Official college email").fill(`events.${run}@gmail.com`);
+  await page.getByLabel("Create a password").fill(collegeAdmin.password);
+  await page.getByRole("button", { name: "Register college" }).click();
+  await expect(page.getByText("Use your official college email")).toBeVisible();
+  await page.getByLabel("Official college email").fill(collegeAdmin.email);
   await page.getByRole("button", { name: "Register college" }).click();
   await expect(page.getByRole("heading", { name: "Your events" })).toBeVisible();
 
@@ -63,11 +66,16 @@ test("college posts an event, student registers, college scans the ticket", asyn
   await logOut(page);
 
   // ── 3. Student signs up and finds the event ────────────────────────────
-  await page.goto("/signup");
+  await page.goto("/auth");
+  await page.getByRole("tab", { name: "Sign up" }).click();
+  await page.getByText("Student", { exact: true }).click();
   await page.getByLabel("Full name").fill(student.name);
-  await page.getByLabel("Email").fill(student.email);
-  await page.getByLabel("Password").fill(student.password);
-  await page.getByRole("button", { name: "Create account" }).click();
+  // college not registered on CampusPass → type its name
+  await page.getByLabel("College", { exact: true }).selectOption({ label: "My college isn't listed" });
+  await page.getByLabel("College name").fill("Government Arts College");
+  await page.getByLabel("College email").fill(student.email);
+  await page.getByLabel("Create a password").fill(student.password);
+  await page.getByRole("button", { name: "Create student account" }).click();
   await expect(page.getByRole("heading", { name: "What's on at colleges near you" })).toBeVisible();
 
   await page.getByRole("searchbox", { name: "Search events" }).fill(`hack night ${run}`);
@@ -104,7 +112,7 @@ test("college posts an event, student registers, college scans the ticket", asyn
   await logOut(page);
 
   // ── 6. At the gate: college account scans the QR ───────────────────────
-  await page.goto("/login");
+  await page.goto("/auth");
   await page.getByLabel("Email").fill(collegeAdmin.email);
   await page.getByLabel("Password").fill(collegeAdmin.password);
   await page.getByRole("button", { name: "Log in" }).click();

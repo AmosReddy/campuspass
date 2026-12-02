@@ -32,7 +32,15 @@ export class UsersService {
 
   async create(
     tx: Tx,
-    data: { name: string; email: string; passwordHash: string; collegeId: string | null; role: Role; roleCollegeId: string | null },
+    data: {
+      name: string;
+      email: string;
+      passwordHash: string;
+      collegeId: string | null;
+      unlistedCollegeName?: string | null;
+      role: Role;
+      roleCollegeId: string | null;
+    },
   ) {
     return tx.user.create({
       data: {
@@ -40,6 +48,7 @@ export class UsersService {
         email: data.email,
         passwordHash: data.passwordHash,
         collegeId: data.collegeId,
+        unlistedCollegeName: data.unlistedCollegeName ?? null,
         roleAssignments: { create: { role: data.role, collegeId: data.roleCollegeId } },
       },
       include: userWithRelations,
@@ -77,6 +86,7 @@ export class UsersService {
       email: user.email,
       roles: user.roleAssignments,
       college: user.college ? { id: user.college.id, name: user.college.name, city: user.college.city } : null,
+      unlistedCollegeName: user.unlistedCollegeName,
       isVerifiedMember: !!user.college && emailMatchesDomain(user.email, user.college.emailDomain),
     };
   }

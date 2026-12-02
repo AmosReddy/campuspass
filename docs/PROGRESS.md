@@ -7,8 +7,8 @@
 
 ### v1 release checklist
 - [x] Phase 0 — prototype merged to `main` (PR #1, CI green)
-- [ ] Phase 1 — deploy (code ready: Dockerfile, render.yaml, Vercel config, same-origin proxy, ADR-0006, docs/DEPLOYMENT.md; waiting for host accounts)
-- [ ] Phase 2 — one login / sign-up page
+- [~] Phase 1 — deploy: code merged (PR #2); **waiting for the user to create host accounts** (docs/DEPLOYMENT.md)
+- [x] Phase 2 — one login / sign-up page (`/auth`; institute domain from admin email; public email providers blocked; unlisted college name for students)
 - [ ] Phase 3 — home pages, college search, post event
 - [ ] Phase 4 — registration form + completion page
 - [ ] Phase 5 — scan event attenders + welcome email
@@ -61,6 +61,7 @@
 6. Deploy to free tiers (Vercel, Render, Neon, Upstash, R2, Resend).
 
 ## Session log
+- **2026-12-02** — Phase 2: single /auth page, simplified sign-up, migration `v1_simple_signup` (Prisma tried to drop the search index — removed by hand, as documented). 65 API tests.
 - **2026-12-02** — User defined the v1 scope; plan approved. Merged PR #1. Phase 1 code: API+worker Docker image (verified locally as non-root, migrations on start), Render blueprint, Vercel config, Next.js same-origin API proxy (local + prod), keep-awake workflow, CI Docker build job, ADR-0006.
 - **2026-11-30** — Planned the prototype with the user, built Phase 0 end to end. Decisions recorded in
   ADR-0001…0005. Bugs found by tests and fixed: email whitespace validation order; stale "my registration"

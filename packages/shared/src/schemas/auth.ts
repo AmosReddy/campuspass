@@ -22,27 +22,54 @@ export const emailDomainSchema = z
     "Enter a domain like vit.ac.in (without @)",
   );
 
-export const studentSignupSchema = z.object({
-  name: personName,
-  email,
-  password,
-  /** College the student says they belong to; null = "Other / not listed". */
-  collegeId: z.uuid().nullable(),
-});
+/**
+ * Free email providers. An institute admin must sign up with their college's own email: the part after
+ * "@" becomes the college's domain, and every student with that domain becomes a member. Allowing
+ * gmail.com here would make every Gmail user a "member" of that college.
+ */
+export const PUBLIC_EMAIL_DOMAINS: readonly string[] = [
+  "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "yahoo.in", "outlook.com", "outlook.in",
+  "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com",
+  "rediffmail.com", "zoho.com", "zohomail.in", "yandex.com", "gmx.com", "mail.com",
+];
+
+/** "Asha@VIT.ac.in" → "vit.ac.in" */
+export function emailDomainOf(email: string): string {
+  return email.slice(email.lastIndexOf("@") + 1).toLowerCase();
+}
+
+const collegeName = z.string().trim().min(3, "Enter your college's name").max(200);
+
+export const studentSignupSchema = z
+  .object({
+    name: personName,
+    email,
+    password,
+    /** A college registered on CampusPass, or null when "My college isn't listed". */
+    collegeId: z.uuid().nullable(),
+    /** Typed name when the college isn't listed. */
+    collegeName: collegeName.optional(),
+  })
+  .refine((v) => v.collegeId !== null || !!v.collegeName, {
+    message: "Choose your college or type its name",
+    path: ["collegeName"],
+  });
 export type StudentSignupInput = z.input<typeof studentSignupSchema>;
 
 export const collegeSignupSchema = z
   .object({
-    collegeName: z.string().trim().min(3, "College name is too short").max(200),
-    address: z.string().trim().min(5, "Address is too short").max(500),
-    city: z.string().trim().min(2).max(100),
-    emailDomain: emailDomainSchema,
     adminName: personName,
+    collegeName,
+    /** The admin's official college email. Its domain becomes the college's domain. */
     adminEmail: email,
     password,
   })
-  .refine((v) => v.adminEmail.endsWith(`@${v.emailDomain}`), {
-    message: "Admin email must belong to the college's email domain",
+  .refine((v) => !PUBLIC_EMAIL_DOMAINS.includes(emailDomainOf(v.adminEmail)), {
+    message: "Use your official college email (not Gmail, Yahoo, Outlook…)",
+    path: ["adminEmail"],
+  })
+  .refine((v) => emailDomainSchema.safeParse(emailDomainOf(v.adminEmail)).success, {
+    message: "This email's domain doesn't look valid",
     path: ["adminEmail"],
   });
 export type CollegeSignupInput = z.input<typeof collegeSignupSchema>;

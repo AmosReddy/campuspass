@@ -15,7 +15,7 @@ export function RequireRole({ role, children }: { role: "STUDENT" | "COLLEGE_ADM
   if (status === "anonymous") {
     return (
       <Notice>
-        <Link href="/login" className="font-semibold underline">
+        <Link href="/auth" className="font-semibold underline">
           Log in
         </Link>{" "}
         to see this page.

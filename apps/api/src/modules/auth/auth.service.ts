@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import argon2 from "argon2";
 import { PRISMA_UNIQUE_VIOLATION } from "@campuspass/db";
 import {
+  emailDomainOf,
   ErrorCode,
   type AuthResponse,
   type collegeSignupSchema,
@@ -66,6 +67,8 @@ export class AuthService {
           email: input.email,
           passwordHash,
           collegeId,
+          // keep the typed name only when we couldn't link them to a registered college
+          unlistedCollegeName: collegeId ? null : (input.collegeName ?? null),
           role: "STUDENT",
           roleCollegeId: null,
         });
@@ -80,17 +83,21 @@ export class AuthService {
   async signupCollege(input: CollegeSignup): Promise<SessionResult> {
     const passwordHash = await argon2.hash(input.password, HASH_OPTIONS);
     const status = this.config.COLLEGE_VERIFICATION_ENABLED ? "PENDING" : "ACTIVE";
+    // The college's domain is the part of the admin's official email after "@" (public providers are
+    // already rejected by the schema). Students with emails on this domain become members.
+    const emailDomain = emailDomainOf(input.adminEmail);
     const admin = await this.uniqueEmail(() =>
       this.prisma.transaction(async (tx) => {
-        if (await this.colleges.isDomainTaken(input.emailDomain, tx)) {
-          throw AppError.conflict(ErrorCode.EMAIL_DOMAIN_TAKEN, "A college with this email domain is already registered");
+        if (await this.colleges.isDomainTaken(emailDomain, tx)) {
+          throw AppError.conflict(
+            ErrorCode.EMAIL_DOMAIN_TAKEN,
+            `A college with @${emailDomain} emails is already registered on CampusPass`,
+          );
         }
         if (await this.users.isEmailTaken(input.adminEmail, tx)) throw this.emailTaken();
         const college = await this.colleges.create(tx, {
           name: input.collegeName,
-          address: input.address,
-          city: input.city,
-          emailDomain: input.emailDomain,
+          emailDomain,
           status,
         });
         const user = await this.users.create(tx, {
@@ -106,7 +113,7 @@ export class AuthService {
           action: "college.signup",
           entityType: "college",
           entityId: college.id,
-          data: { status, emailDomain: input.emailDomain },
+          data: { status, emailDomain },
         });
         return user;
       }),
