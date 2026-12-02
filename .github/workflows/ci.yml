@@ -10,6 +10,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  docker:
+    name: Build API Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (same image Render deploys)
+        run: docker build -f apps/api/Dockerfile -t campuspass-api:ci .
+
   verify:
     name: Lint, typecheck, test, build, E2E
     runs-on: ubuntu-latest

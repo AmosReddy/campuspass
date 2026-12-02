@@ -6,7 +6,8 @@
  */
 import type { ApiErrorBody, AuthResponse, ErrorCode } from "@campuspass/shared";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+// Relative by default: requests go to this site and Next.js forwards them to the API (see next.config.ts).
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 
 export class ApiError extends Error {
   constructor(
