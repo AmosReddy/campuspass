@@ -2,6 +2,20 @@
 
 > Product requirements: [`PRD.md`](./PRD.md). Decisions and their reasons: [`adr/`](./adr).
 
+## Deployment (ADR-0006)
+
+```
+Browser ──HTTPS──▶ Vercel (Next.js)          /api/v1/* is forwarded (same origin → httpOnly cookie works)
+                       │
+                       ▼
+             Render free web service — ONE container (infra/render/start.sh):
+               prisma migrate deploy → API (NestJS) + worker (NestJS) side by side
+                 │            │             │
+                 ▼            ▼             ▼
+           Neon Postgres   Render Key Value (Redis)   Supabase Storage (posters) · Gmail SMTP (emails)
+```
+Locally the same shape runs with Docker Compose (Postgres, Redis, SeaweedFS, Mailpit).
+
 ## System overview
 
 ```
@@ -76,13 +90,24 @@ Worker relay → email job → QR email to the account's address
 If never submitted → expiry job / sweeper: HELD → EXPIRED and reserved−1 in ONE statement
 ```
 
-### Check-in
+### Check-in ("Scan event attenders") and the welcome email
 ```
-College account scans QR → POST /college/checkin { token }
-  verify HMAC signature → ticket by jti → event belongs to scanner's college →
-  registration still CONFIRMED → inside window (start−2h … end) →
-  UPDATE tickets SET checked_in_at WHERE checked_in_at IS NULL  (0 rows → already used)
+Admin opens an event → Scan event attenders → POST /college/events/:eventId/checkin { token }
+  event belongs to the admin's college (else 404) → verify HMAC signature → ticket by jti →
+  ticket's event = THIS event (else TICKET_WRONG_EVENT) → registration still CONFIRMED →
+  inside window (start−2h … end) →
+  tx: UPDATE tickets SET checked_in_at WHERE checked_in_at IS NULL   (0 rows → "Already verified")
+      + outbox "checkin.completed"
+→ "Student verified".  Worker relay → email queue → "Welcome to <event>!" (once: a repeat scan writes no outbox row)
 ```
+
+### Email safety net
+```
+Worker sends the QR email → sets tickets.emailed_at (only if the ticket wasn't re-issued meanwhile)
+Every 5 min: confirmed tickets with emailed_at NULL, issued > 5 min ago, event not ended
+  → re-queue the email (job id = ticket id + jti, so never twice)
+```
+Why: the free Redis keeps queues in memory only; a restart could drop a queued email.
 
 ## Cross-cutting
 - **Validation:** shared Zod schemas; one error format `{ error: { code, message, details, requestId } }`.

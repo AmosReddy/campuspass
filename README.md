@@ -12,6 +12,7 @@ students click Register in the same second ([ADR-0002](docs/adr/0002-capacity-ho
 | Product requirements | [docs/PRD.md](docs/PRD.md) |
 | Architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Decisions (ADRs) | [docs/adr/](docs/adr) |
+| Deployment | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (free tier: Vercel, Render, Neon, Supabase, Gmail) |
 | Roadmap & progress | [docs/plans/project-roadmap.md](docs/plans/project-roadmap.md), [docs/PROGRESS.md](docs/PROGRESS.md) |
 
 ## Stack
@@ -41,33 +42,37 @@ pnpm dev                             # web :3000 · api :4000 · worker
 
 ## 5-minute demo
 
-Every demo account's password is **`Password123`**.
+Every demo account's password is **`Password123`** (log in at http://localhost:3000/auth).
 
 | Account | Who |
 |---|---|
-| `asha@vit.ac.in` | Student at VIT (college email → sees VIT-only events) |
+| `asha@vit.ac.in` | Student at VIT (college email → also sees VIT-only events) |
 | `rahul@nitt.edu` | Student at NIT Trichy |
-| `karthik.raj@gmail.com` | Says VIT, but personal email → sees only open events |
-| `admin@vit.ac.in` | VIT college account |
+| `karthik.raj@gmail.com` | Picked VIT, but personal email → sees only VIT's open events |
+| `admin@vit.ac.in` | VIT institute admin |
 
-1. Open the app logged out: you see only **open** events.
-2. Log in as **asha@vit.ac.in**: "Intro to Robotics Workshop (VIT students only)" appears. Log in as
-   **rahul@nitt.edu**: it doesn't (and its URL returns "not found").
-3. As Asha, open **Riviera Dance Battle** (3 seats) → **Register**. A 10-minute countdown starts and
-   "spots left" drops — the seat is held. Fill the form → **Confirm registration**.
-4. **My tickets** shows the QR. Open **Mailpit** (http://localhost:8025) — the same ticket arrived by email.
-5. Log in as **admin@vit.ac.in** → **My college** → the event → Registrations shows Asha.
-6. **Scan tickets**: point the camera at the QR (or paste the code from the ticket) → *Admit*.
-   Scan again → *Already checked in*. (Seeded events are days away, so the scanner says check-in isn't
-   open yet — create an event starting within 2 hours to see *Admit*. The E2E test does exactly this.)
-7. Try registering a college account, creating an event with a poster, and publishing it.
+**Student**
+1. Log in as **asha@vit.ac.in** → home shows **Events at Vellore Institute of Technology**, including the
+   VIT-only robotics workshop. Log in as **rahul@nitt.edu** → that workshop never appears (its URL says "not found").
+2. Search **"nit"** → NIT Trichy (short names match the email domain). Search **"Harvard"** → *not available on CampusPass yet*.
+3. Open **Riviera Dance Battle** (3 seats) → **Register**. A 10-minute countdown starts and "spots left" drops —
+   the seat is held. The form has your name, college, phone and (fixed) email → **Register**.
+4. *Registration completed — your QR code has been sent to asha@vit.ac.in.* Open **Mailpit**
+   (http://localhost:8025): the QR email is there.
+
+**Institute admin**
+5. Sign up a new college at **/auth → Sign up → Institute admin** (a Gmail address is refused — try it), or log in as
+   **admin@vit.ac.in**. Tap **+** → fill the event → **Post**. It appears on the admin home and for students at once.
+6. Open an event → **Scan event attenders** → scan the student's QR (or paste the code) → **Student verified**,
+   and Mailpit shows *Welcome to <event>!*. Scan again → **Already verified**. A ticket for a different event is refused.
+   (Check-in opens 2 hours before an event starts — post one starting soon to try it; the E2E test does exactly this.)
 
 ## Tests
 
 ```bash
 pnpm lint && pnpm typecheck
-pnpm test        # unit + integration (needs `pnpm infra:up`) — 84 tests incl. 500-way concurrency
-pnpm test:e2e    # Playwright: full flow in a real browser (run `pnpm build` first)
+pnpm test        # unit + integration (needs `pnpm infra:up`) — 132 tests incl. 500-way concurrency
+pnpm test:e2e    # Playwright: the whole v1 story in a real browser (run `pnpm build` first)
 ```
 
 ## Project layout
